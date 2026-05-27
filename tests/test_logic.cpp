@@ -263,6 +263,26 @@ void test_valueformat_register_text_falls_back_to_hex() {
     assert(ValueFormat::formatRegisterWord(4660, ENC_DEC) == "4660");
 }
 
+void test_formatDword_hex() {
+    assert(ValueFormat::formatDword(0x1234ABCDu, ENC_HEX) == "1234ABCDh");
+    assert(ValueFormat::formatDword(0x0000000Au, ENC_HEX) == "0000000Ah");
+}
+
+void test_formatDword_dec() {
+    assert(ValueFormat::formatDword(10u, ENC_DEC) == "10");
+}
+
+void test_formatDword_bin() {
+    std::string result = ValueFormat::formatDword(0x0000000Au, ENC_BIN);
+    assert(result == "00000000000000000000000000001010b");
+}
+
+void test_formatDword_text() {
+    uint32_t value = (uint32_t)'A' | ((uint32_t)'B' << 8) | ((uint32_t)'C' << 16) | ((uint32_t)'D' << 24);
+    assert(ValueFormat::formatDword(value, ENC_TEXT) == "ABCD");
+    assert(ValueFormat::formatDword(0x00000041u, ENC_TEXT) == "A...");
+}
+
 void test_autoplay_one_step_at_one_ips() {
     float accumulator = 0.0f;
     int steps = ValueFormat::autoPlayStepCount(accumulator, 1.0f, 1.0f);
@@ -1372,6 +1392,10 @@ int main() {
     test_valueformat_text_nonprintable();
     test_valueformat_text_word_memory_order();
     test_valueformat_register_text_falls_back_to_hex();
+    test_formatDword_hex();
+    test_formatDword_dec();
+    test_formatDword_bin();
+    test_formatDword_text();
     test_autoplay_one_step_at_one_ips();
     test_autoplay_two_steps_at_two_ips();
     test_autoplay_accumulates_below_threshold();

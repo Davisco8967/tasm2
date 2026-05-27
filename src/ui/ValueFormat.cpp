@@ -76,6 +76,30 @@ std::string ValueFormat::formatWord(uint16_t value, ValueEncoding encoding)
     return text;
 }
 
+std::string ValueFormat::formatDword(uint32_t value, ValueEncoding encoding)
+{
+    if (encoding == ENC_HEX)
+    {
+        char buffer[16];
+        std::snprintf(buffer, sizeof(buffer), "%08Xh", value);
+        return std::string(buffer);
+    }
+    if (encoding == ENC_DEC)
+    {
+        return std::to_string((unsigned long)value);
+    }
+    if (encoding == ENC_BIN)
+    {
+        return binaryString(value, 32);
+    }
+    std::string text;
+    text.push_back(asciiChar((uint8_t)(value & 0xFF)));
+    text.push_back(asciiChar((uint8_t)((value >> 8) & 0xFF)));
+    text.push_back(asciiChar((uint8_t)((value >> 16) & 0xFF)));
+    text.push_back(asciiChar((uint8_t)((value >> 24) & 0xFF)));
+    return text;
+}
+
 std::string ValueFormat::formatRegisterByte(uint8_t value, ValueEncoding encoding)
 {
     ValueEncoding effective = encoding;
