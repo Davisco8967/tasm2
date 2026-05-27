@@ -47,6 +47,7 @@ struct AppState
     bool isPlaying;
     float playAccumulator;
     bool executorNeedsInit;
+    bool splitMainRegisters;
 };
 
 void initAppState(AppState &state);

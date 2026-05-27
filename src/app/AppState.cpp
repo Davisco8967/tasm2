@@ -24,4 +24,5 @@ void initAppState(AppState &state)
     state.isPlaying = false;
     state.playAccumulator = 0.0f;
     state.executorNeedsInit = false;
+    state.splitMainRegisters = false;
 }
