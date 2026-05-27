@@ -1,0 +1,30 @@
+cmake_minimum_required(VERSION 3.15)
+project(TASM2_IDE CXX)
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+include_directories(
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/external/glfw/include
+)
+
+file(GLOB IMGUI_SOURCES
+    "imgui/*.cpp"
+    "imgui/*.h"
+)
+
+file(GLOB_RECURSE APP_SOURCES
+    "src/*.cpp"
+)
+
+add_executable(TASM2_IDE ${APP_SOURCES} ${IMGUI_SOURCES})
+
+target_link_libraries(TASM2_IDE
+    ${CMAKE_CURRENT_SOURCE_DIR}/external/glfw/lib/libglfw3.a
+    opengl32
+    gdi32
+    imm32
+    comdlg32
+)

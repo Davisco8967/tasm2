@@ -1,0 +1,4 @@
+build/
+*.obj
+*.exe
+imgui.ini
