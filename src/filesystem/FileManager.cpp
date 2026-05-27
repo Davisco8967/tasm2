@@ -92,6 +92,7 @@ bool FileManager::newFile(AppState& state) {
     state.content = "";
     state.isModified = false;
     state.currentScreen = SCREEN_IDE;
+    state.editorNeedsReload = true;
     return true;
 }
 
@@ -110,6 +111,7 @@ bool FileManager::openFile(AppState& state) {
     state.content = fileContent;
     state.isModified = false;
     state.currentScreen = SCREEN_IDE;
+    state.editorNeedsReload = true;
     return true;
 }
 
