@@ -1,6 +1,7 @@
 #include "ui/Shortcuts.h"
 #include "app/Actions.h"
 #include "filesystem/FileManager.h"
+#include "executor/Executor.h"
 #include <imgui/imgui.h>
 
 void Shortcuts::handle(AppState& state) {
@@ -22,5 +23,25 @@ void Shortcuts::handle(AppState& state) {
     if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_V)) {
     }
     if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_X)) {
+    }
+    if (state.currentScreen == SCREEN_EXECUTOR && state.execCtx.history.empty() == false) {
+        if (ImGui::IsKeyPressed(ImGuiKey_RightArrow)) {
+            if (Executor::current(state.execCtx).halted == false) {
+                Executor::step(state.execCtx);
+                state.playAccumulator = 0.0f;
+            }
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow)) {
+            if (state.execCtx.history.size() > 1) {
+                Executor::stepBack(state.execCtx);
+                state.isPlaying = false;
+                state.playAccumulator = 0.0f;
+            }
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_Space)) {
+            if (Executor::current(state.execCtx).halted == false) {
+                state.isPlaying = (state.isPlaying == false);
+            }
+        }
     }
 }
