@@ -947,6 +947,85 @@ void test_executor_hlt_stops() {
     assert(Registers::read16(state, "AX") == 1);
 }
 
+void test_executor_int_print_string() {
+    ParseResult result = Parser::parseSource(
+        ".data\n"
+        "msg DB \"Ciao\", '$'\n"
+        ".code\n"
+        "LEA DX, msg\n"
+        "MOV AH, 9\n"
+        "INT 21h\n"
+        "MOV AH, 4Ch\n"
+        "INT 21h\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(state.outputBuffer == "Ciao");
+    assert(state.halted == true);
+}
+
+void test_executor_int_print_char() {
+    ParseResult result = Parser::parseSource(
+        ".code\n"
+        "MOV DL, 'X'\n"
+        "MOV AH, 2\n"
+        "INT 21h\n"
+        "MOV AH, 4Ch\n"
+        "INT 21h\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(state.outputBuffer == "X");
+}
+
+void test_executor_int_read_char() {
+    ParseResult result = Parser::parseSource(
+        ".code\n"
+        "MOV AH, 1\n"
+        "INT 21h\n"
+        "MOV AH, 4Ch\n"
+        "INT 21h\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    ctx.history[0].inputBuffer = "Z";
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read8(state, "AL") == (uint8_t)'Z');
+}
+
+void test_executor_int_terminate() {
+    ParseResult result = Parser::parseSource(
+        ".code\n"
+        "MOV AH, 4Ch\n"
+        "INT 21h\n"
+        "MOV AX, 99\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(state.halted == true);
+    assert(Registers::read16(state, "AX") != 99);
+}
+
+void test_executor_int_waiting_for_input() {
+    ParseResult result = Parser::parseSource(
+        ".code\n"
+        "MOV AH, 1\n"
+        "INT 21h\n"
+        "MOV AH, 4Ch\n"
+        "INT 21h\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    Executor::step(ctx);
+    bool progressed = Executor::step(ctx);
+    const MachineState& state = Executor::current(ctx);
+    assert(progressed == false);
+    assert(state.waitingForInput == true);
+    assert(state.halted == false);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
@@ -1001,6 +1080,11 @@ int main() {
     test_executor_loop();
     test_executor_call_ret();
     test_executor_hlt_stops();
+    test_executor_int_print_string();
+    test_executor_int_print_char();
+    test_executor_int_read_char();
+    test_executor_int_terminate();
+    test_executor_int_waiting_for_input();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();

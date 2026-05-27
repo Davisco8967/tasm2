@@ -589,7 +589,90 @@ namespace {
     }
 
     bool executeInterrupt(MachineState& state, const CodeSegment& line) {
-        return false;
+        if (line.opcode != OP_INT) {
+            return false;
+        }
+        int number = Operands::readOperand(state, line.operand1, line.op1Type);
+        if (number == 0x20) {
+            state.halted = true;
+            return true;
+        }
+        if (number != 0x21) {
+            return true;
+        }
+        int service = Registers::read8(state, "AH");
+        if (service == 0x4C) {
+            state.halted = true;
+            return true;
+        }
+        if (service == 0x02) {
+            char character = (char)Registers::read8(state, "DL");
+            state.outputBuffer.push_back(character);
+            return true;
+        }
+        if (service == 0x09) {
+            int offset = (int)Registers::read16(state, "DX");
+            int varIndex = 0;
+            if (Memory::findVariableByOffset(state, offset, varIndex)) {
+                const Variable& var = state.variables[varIndex];
+                int start = offset - var.offset;
+                for (int index = start; index < (int)var.bytes.size(); index = index + 1) {
+                    char character = (char)var.bytes[index];
+                    if (character == '$') {
+                        break;
+                    }
+                    state.outputBuffer.push_back(character);
+                }
+            }
+            return true;
+        }
+        if (service == 0x01) {
+            if (state.inputPosition < (int)state.inputBuffer.size()) {
+                char character = state.inputBuffer[state.inputPosition];
+                state.inputPosition = state.inputPosition + 1;
+                Registers::write8(state, "AL", (uint8_t)character);
+                state.outputBuffer.push_back(character);
+            }
+            else {
+                state.waitingForInput = true;
+            }
+            return true;
+        }
+        if (service == 0x0A) {
+            int offset = (int)Registers::read16(state, "DX");
+            int varIndex = 0;
+            if (Memory::findVariableByOffset(state, offset, varIndex) == false) {
+                return true;
+            }
+            Variable& var = state.variables[varIndex];
+            int base = offset - var.offset;
+            if (base + 1 >= (int)var.bytes.size()) {
+                return true;
+            }
+            int maxLength = var.bytes[base];
+            std::string lineRead;
+            while (state.inputPosition < (int)state.inputBuffer.size()) {
+                char character = state.inputBuffer[state.inputPosition];
+                state.inputPosition = state.inputPosition + 1;
+                if (character == '\n') {
+                    break;
+                }
+                lineRead.push_back(character);
+            }
+            if ((int)lineRead.size() > maxLength) {
+                lineRead = lineRead.substr(0, maxLength);
+            }
+            var.bytes[base + 1] = (uint8_t)lineRead.size();
+            for (int index = 0; index < (int)lineRead.size(); index = index + 1) {
+                int position = base + 2 + index;
+                if (position < (int)var.bytes.size()) {
+                    var.bytes[position] = (uint8_t)lineRead[index];
+                }
+            }
+            state.outputBuffer += lineRead;
+            return true;
+        }
+        return true;
     }
 
     void executeInstruction(ExecutionContext& ctx, MachineState& state, const CodeSegment& line, int fallthrough) {
