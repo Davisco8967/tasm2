@@ -6,10 +6,12 @@
 #include "structures/StackData.h"
 #include "structures/DataSegment.h"
 #include "structures/CodeSegment.h"
+#include "parser/ParseResult.h"
 
 enum AppScreen {
     SCREEN_WELCOME,
-    SCREEN_IDE
+    SCREEN_IDE,
+    SCREEN_EXECUTOR
 };
 
 enum PendingAction {
@@ -30,6 +32,10 @@ struct AppState {
     std::vector<StackData> stackLines;
     std::vector<DataSegment> dataLines;
     std::vector<CodeSegment> codeLines;
+    std::vector<ParseError> parseErrors;
+    bool showHelpWindow;
+    bool editorNeedsReload;
+    bool editorNeedsParse;
 };
 
 void initAppState(AppState& state);

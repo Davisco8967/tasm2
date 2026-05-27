@@ -23,6 +23,16 @@ void test_initAppState_defaults() {
     assert(state.stackLines.empty());
     assert(state.dataLines.empty());
     assert(state.codeLines.empty());
+    assert(state.parseErrors.empty());
+    assert(state.showHelpWindow == false);
+    assert(state.editorNeedsReload == false);
+    assert(state.editorNeedsParse == true);
+}
+
+void test_appScreen_hasExecutor() {
+    AppScreen screen = SCREEN_EXECUTOR;
+    assert(screen == SCREEN_EXECUTOR);
+    assert(screen != SCREEN_IDE);
 }
 
 void test_writeThenRead_roundTrip() {
@@ -388,6 +398,7 @@ void test_intellisense_lookup_empty() {
 
 int main() {
     test_initAppState_defaults();
+    test_appScreen_hasExecutor();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();

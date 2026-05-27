@@ -11,4 +11,8 @@ void initAppState(AppState& state) {
     state.stackLines.clear();
     state.dataLines.clear();
     state.codeLines.clear();
+    state.parseErrors.clear();
+    state.showHelpWindow = false;
+    state.editorNeedsReload = false;
+    state.editorNeedsParse = true;
 }
