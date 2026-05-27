@@ -958,7 +958,12 @@ void TextEditor::Render()
 			snprintf(buf, 16, "%d  ", lineNo + 1);
 
 			auto lineNoWidth = ImGui::GetFont()->CalcTextSizeA(ImGui::GetFontSize(), FLT_MAX, -1.0f, buf, nullptr, nullptr).x;
-			drawList->AddText(ImVec2(lineStartScreenPos.x + mTextStart - lineNoWidth, lineStartScreenPos.y), mPalette[(int)PaletteIndex::LineNumber], buf);
+			ImU32 lineNumberColor = mPalette[(int)PaletteIndex::LineNumber];
+			if (mErrorMarkers.find(lineNo + 1) != mErrorMarkers.end())
+			{
+				lineNumberColor = IM_COL32(255, 70, 70, 255);
+			}
+			drawList->AddText(ImVec2(lineStartScreenPos.x + mTextStart - lineNoWidth, lineStartScreenPos.y), lineNumberColor, buf);
 
 			if (mState.mCursorPosition.mLine == lineNo)
 			{
