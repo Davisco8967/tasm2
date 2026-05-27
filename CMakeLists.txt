@@ -32,4 +32,6 @@ target_link_libraries(TASM2_IDE
 add_executable(tasm2_tests
     tests/test_logic.cpp
     src/app/AppState.cpp
+    src/filesystem/FileManager.cpp
 )
+target_link_libraries(tasm2_tests comdlg32)
