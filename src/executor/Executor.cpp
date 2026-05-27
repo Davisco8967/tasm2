@@ -232,6 +232,100 @@ namespace {
             Operands::writeOperand(state, line.operand1, line.op1Type, result);
             return true;
         }
+        if (line.opcode == OP_MUL) {
+            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+            int source = Operands::readOperand(state, line.operand1, line.op1Type);
+            if (isByte) {
+                int product = (int)Registers::read8(state, "AL") * (source & 0xFF);
+                Registers::write16(state, "AX", (uint16_t)(product & 0xFFFF));
+                if ((product & 0xFF00) != 0) {
+                    state.carryFlag = true;
+                    state.overflowFlag = true;
+                }
+                else {
+                    state.carryFlag = false;
+                    state.overflowFlag = false;
+                }
+            }
+            else {
+                unsigned int product = (unsigned int)Registers::read16(state, "AX") * (unsigned int)(source & 0xFFFF);
+                Registers::write16(state, "AX", (uint16_t)(product & 0xFFFF));
+                Registers::write16(state, "DX", (uint16_t)((product >> 16) & 0xFFFF));
+                if (((product >> 16) & 0xFFFF) != 0) {
+                    state.carryFlag = true;
+                    state.overflowFlag = true;
+                }
+                else {
+                    state.carryFlag = false;
+                    state.overflowFlag = false;
+                }
+            }
+            return true;
+        }
+        if (line.opcode == OP_IMUL) {
+            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+            int source = Operands::readOperand(state, line.operand1, line.op1Type);
+            if (isByte) {
+                int product = (int)(int8_t)Registers::read8(state, "AL") * (int)(int8_t)(source & 0xFF);
+                Registers::write16(state, "AX", (uint16_t)(product & 0xFFFF));
+            }
+            else {
+                int product = (int)(int16_t)Registers::read16(state, "AX") * (int)(int16_t)(source & 0xFFFF);
+                Registers::write16(state, "AX", (uint16_t)(product & 0xFFFF));
+                Registers::write16(state, "DX", (uint16_t)((product >> 16) & 0xFFFF));
+            }
+            return true;
+        }
+        if (line.opcode == OP_DIV) {
+            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+            int divisor = Operands::readOperand(state, line.operand1, line.op1Type);
+            if (isByte) {
+                int d = divisor & 0xFF;
+                if (d == 0) {
+                    state.halted = true;
+                    return true;
+                }
+                int dividend = (int)Registers::read16(state, "AX");
+                Registers::write8(state, "AL", (uint8_t)(dividend / d));
+                Registers::write8(state, "AH", (uint8_t)(dividend % d));
+            }
+            else {
+                unsigned int d = (unsigned int)(divisor & 0xFFFF);
+                if (d == 0) {
+                    state.halted = true;
+                    return true;
+                }
+                unsigned int dividend = ((unsigned int)Registers::read16(state, "DX") << 16) | (unsigned int)Registers::read16(state, "AX");
+                Registers::write16(state, "AX", (uint16_t)(dividend / d));
+                Registers::write16(state, "DX", (uint16_t)(dividend % d));
+            }
+            return true;
+        }
+        if (line.opcode == OP_IDIV) {
+            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+            int divisor = Operands::readOperand(state, line.operand1, line.op1Type);
+            if (isByte) {
+                int d = (int)(int8_t)(divisor & 0xFF);
+                if (d == 0) {
+                    state.halted = true;
+                    return true;
+                }
+                int dividend = (int)(int16_t)Registers::read16(state, "AX");
+                Registers::write8(state, "AL", (uint8_t)(dividend / d));
+                Registers::write8(state, "AH", (uint8_t)(dividend % d));
+            }
+            else {
+                int d = (int)(int16_t)(divisor & 0xFFFF);
+                if (d == 0) {
+                    state.halted = true;
+                    return true;
+                }
+                int dividend = (int)((((unsigned int)Registers::read16(state, "DX")) << 16) | (unsigned int)Registers::read16(state, "AX"));
+                Registers::write16(state, "AX", (uint16_t)(dividend / d));
+                Registers::write16(state, "DX", (uint16_t)(dividend % d));
+            }
+            return true;
+        }
         return false;
     }
 

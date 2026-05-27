@@ -740,6 +740,44 @@ void test_executor_cmp_sets_flags_not_dest() {
     assert(state.zeroFlag == true);
 }
 
+void test_executor_mul_byte() {
+    ParseResult result = Parser::parseSource(".code\nMOV AL, 4\nMOV BL, 5\nMUL BL\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 20);
+}
+
+void test_executor_mul_word() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 1000\nMOV BX, 3\nMUL BX\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 3000);
+    assert(Registers::read16(state, "DX") == 0);
+}
+
+void test_executor_div_byte() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 23\nMOV BL, 5\nDIV BL\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read8(state, "AL") == 4);
+    assert(Registers::read8(state, "AH") == 3);
+}
+
+void test_executor_idiv_negative() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 0\nSUB AX, 20\nMOV BL, 5\nIDIV BL\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert((int8_t)Registers::read8(state, "AL") == -4);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
@@ -776,6 +814,10 @@ int main() {
     test_executor_sub_below_zero();
     test_executor_inc_dec();
     test_executor_cmp_sets_flags_not_dest();
+    test_executor_mul_byte();
+    test_executor_mul_word();
+    test_executor_div_byte();
+    test_executor_idiv_negative();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();
