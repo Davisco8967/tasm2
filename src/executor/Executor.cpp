@@ -788,6 +788,20 @@ namespace
             }
             return true;
         }
+        if (service == 0x08 || service == 0x07)
+        {
+            if (state.inputPosition < (int)state.inputBuffer.size())
+            {
+                char character = state.inputBuffer[state.inputPosition];
+                state.inputPosition = state.inputPosition + 1;
+                Registers::write8(state, "AL", (uint8_t)character);
+            }
+            else
+            {
+                state.waitingForInput = true;
+            }
+            return true;
+        }
         if (service == 0x0A)
         {
             int offset = (int)Registers::read16(state, "DX");

@@ -199,6 +199,31 @@ void test_executor_push_pop_segment() {
     assert(machine.bx == 0x2000);
 }
 
+void test_executor_int08_reads_char_no_echo() {
+    ParseResult parseResult = Parser::parseSource(".code\nmov ah, 08h\nint 21h\nhlt\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, parseResult);
+    ctx.history.back().inputBuffer = "Z";
+    Executor::step(ctx);
+    Executor::step(ctx);
+    const MachineState& machine = Executor::current(ctx);
+    assert((machine.ax & 0x00FF) == (uint16_t)'Z');
+    assert(machine.outputBuffer.empty());
+}
+
+void test_executor_int08_waits_when_empty() {
+    ParseResult parseResult = Parser::parseSource(".code\nmov ah, 08h\nint 21h\nhlt\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, parseResult);
+    Executor::step(ctx);
+    int before = Executor::current(ctx).currentInstruction;
+    bool advanced = Executor::step(ctx);
+    const MachineState& machine = Executor::current(ctx);
+    assert(machine.waitingForInput == true);
+    assert(machine.currentInstruction == before);
+    assert(advanced == false);
+}
+
 void test_valueformat_byte_hex() {
     assert(ValueFormat::formatByte(0x0A, ENC_HEX) == "0Ah");
     assert(ValueFormat::formatByte(0xFF, ENC_HEX) == "FFh");
@@ -1364,6 +1389,8 @@ int main() {
     test_registers_segment_roundtrip();
     test_executor_atdata_into_ds();
     test_executor_push_pop_segment();
+    test_executor_int08_reads_char_no_echo();
+    test_executor_int08_waits_when_empty();
     test_registers_word_roundtrip();
     test_registers_byte_updates_word();
     test_registers_classification();
