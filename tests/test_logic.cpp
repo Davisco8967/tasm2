@@ -6,6 +6,7 @@
 #include "filesystem/FileManager.h"
 #include "app/Actions.h"
 #include "parser/Tokens.h"
+#include "parser/Parser.h"
 
 void test_initAppState_defaults() {
     AppState state;
@@ -154,8 +155,41 @@ void test_classifyOperand() {
     assert(Tokens::classifyOperand("") == OPERAND_NONE);
 }
 
+void test_parse_sections_and_stack() {
+    std::string source =
+        ".model small\n"
+        ".stack 100h\n"
+        ".code\n"
+        "; solo commento\n";
+    ParseResult result = Parser::parseSource(source);
+    assert(result.errors.empty());
+    assert(result.stackLines.size() == 1);
+    assert(result.stackLines[0].size == 256);
+    assert(result.codeLines.size() == 1);
+    assert(result.codeLines[0].isComment == true);
+    assert(result.codeLines[0].commentText == "solo commento");
+}
+
+void test_parse_unknownSection() {
+    std::string source = ".foo\n";
+    ParseResult result = Parser::parseSource(source);
+    assert(result.errors.size() == 1);
+    assert(result.errors[0].type == ERR_UNKNOWN_SECTION);
+    assert(result.errors[0].lineNumber == 1);
+}
+
+void test_parse_codeOutsideSection() {
+    std::string source = "MOV AX, BX\n";
+    ParseResult result = Parser::parseSource(source);
+    assert(result.errors.size() == 1);
+    assert(result.errors[0].type == ERR_UNKNOWN_SECTION);
+}
+
 int main() {
     test_initAppState_defaults();
+    test_parse_sections_and_stack();
+    test_parse_unknownSection();
+    test_parse_codeOutsideSection();
     test_trim();
     test_toUpper();
     test_stripComment();
