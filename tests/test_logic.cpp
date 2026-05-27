@@ -11,6 +11,7 @@
 #include "intellisense/Intellisense.h"
 #include "executor/MachineState.h"
 #include "executor/Registers.h"
+#include "executor/Memory.h"
 
 void test_initAppState_defaults() {
     AppState state;
@@ -422,12 +423,76 @@ void test_registers_classification() {
     assert(Registers::is16BitRegister("AH") == false);
 }
 
+void test_memory_push_pop() {
+    MachineState state;
+    state.stack.assign(256, 0);
+    state.sp = 256;
+    Memory::pushWord(state, 0x1234);
+    assert(state.sp == 254);
+    assert(state.stack[254] == 0x34);
+    assert(state.stack[255] == 0x12);
+    uint16_t value = Memory::popWord(state);
+    assert(value == 0x1234);
+    assert(state.sp == 256);
+}
+
+void test_memory_variable_word() {
+    MachineState state;
+    Variable var;
+    var.name = "num";
+    var.offset = 0;
+    var.type = TYPE_DW;
+    var.bytes.push_back(0x00);
+    var.bytes.push_back(0x00);
+    state.variables.push_back(var);
+    Memory::writeVarWord(state, "num", 0xABCD);
+    assert(Memory::readVarWord(state, "num") == 0xABCD);
+    assert(state.variables[0].bytes[0] == 0xCD);
+    assert(state.variables[0].bytes[1] == 0xAB);
+}
+
+void test_memory_variable_byte() {
+    MachineState state;
+    Variable var;
+    var.name = "ch";
+    var.offset = 0;
+    var.type = TYPE_DB;
+    var.bytes.push_back(0x00);
+    state.variables.push_back(var);
+    Memory::writeVarByte(state, "ch", 0x41);
+    assert(Memory::readVarByte(state, "ch") == 0x41);
+}
+
+void test_memory_find_by_offset() {
+    MachineState state;
+    Variable first;
+    first.name = "a";
+    first.offset = 0;
+    first.type = TYPE_DB;
+    first.bytes.assign(3, 0);
+    Variable second;
+    second.name = "b";
+    second.offset = 3;
+    second.type = TYPE_DW;
+    second.bytes.assign(2, 0);
+    state.variables.push_back(first);
+    state.variables.push_back(second);
+    int index = -1;
+    assert(Memory::findVariableByOffset(state, 4, index) == true);
+    assert(index == 1);
+    assert(Memory::findVariableByOffset(state, 99, index) == false);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
     test_registers_word_roundtrip();
     test_registers_byte_updates_word();
     test_registers_classification();
+    test_memory_push_pop();
+    test_memory_variable_word();
+    test_memory_variable_byte();
+    test_memory_find_by_offset();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();
