@@ -107,6 +107,108 @@ static void addError(ParseResult& result, int lineNumber, const std::string& lin
 
 static void parseDataLine(ParseResult& result, const std::string& line, int lineNumber,
                           const std::string& rawLine) {
+    std::string working = Tokens::trim(line);
+    size_t firstSpace = working.find_first_of(" \t");
+    if (firstSpace == std::string::npos) {
+        addError(result, lineNumber, rawLine, "Direttiva dati non valida (atteso DB, DW o DD)", ERR_BAD_DATA_DIRECTIVE);
+        return;
+    }
+    std::string name = working.substr(0, firstSpace);
+    std::string afterName = Tokens::trim(working.substr(firstSpace));
+    size_t secondSpace = afterName.find_first_of(" \t");
+    std::string directiveToken;
+    std::string rest;
+    if (secondSpace == std::string::npos) {
+        directiveToken = afterName;
+        rest = "";
+    }
+    else {
+        directiveToken = afterName.substr(0, secondSpace);
+        rest = Tokens::trim(afterName.substr(secondSpace));
+    }
+
+    std::string upperDirective = Tokens::toUpper(directiveToken);
+    DataType dataType = TYPE_DB;
+    if (upperDirective == "DB") {
+        dataType = TYPE_DB;
+    }
+    else if (upperDirective == "DW") {
+        dataType = TYPE_DW;
+    }
+    else if (upperDirective == "DD") {
+        dataType = TYPE_DD;
+    }
+    else {
+        addError(result, lineNumber, rawLine, "Direttiva dati non valida (atteso DB, DW o DD)", ERR_BAD_DATA_DIRECTIVE);
+        return;
+    }
+
+    if (rest.empty()) {
+        addError(result, lineNumber, rawLine, "Direttiva dati non valida (atteso DB, DW o DD)", ERR_BAD_DATA_DIRECTIVE);
+        return;
+    }
+
+    DataSegment segment;
+    segment.name = name;
+    segment.type = dataType;
+    segment.initValue = "";
+    segment.kind = VALUE_NUMBER;
+    segment.isArray = false;
+    segment.isDup = false;
+    segment.dupCount = 0;
+    segment.dupValue = "";
+
+    if (rest == "?") {
+        segment.initValue = "?";
+        result.dataLines.push_back(segment);
+        return;
+    }
+
+    bool startsWithQuote = (rest[0] == '\'' || rest[0] == '"');
+    std::string upperRest = Tokens::toUpper(rest);
+    size_t dupPos = upperRest.find("DUP");
+    if (startsWithQuote == false && dupPos != std::string::npos) {
+        std::string countPart = Tokens::trim(rest.substr(0, dupPos));
+        std::string afterDup = Tokens::trim(rest.substr(dupPos + 3));
+        size_t openParen = afterDup.find('(');
+        size_t closeParen = afterDup.rfind(')');
+        bool ok = false;
+        long countValue = parseInteger(countPart, ok);
+        if (ok == false || openParen == std::string::npos || closeParen == std::string::npos || closeParen < openParen) {
+            addError(result, lineNumber, rawLine, "Sintassi array non valida", ERR_BAD_ARRAY);
+            return;
+        }
+        std::string dupValue = Tokens::trim(afterDup.substr(openParen + 1, closeParen - openParen - 1));
+        segment.isDup = true;
+        segment.dupCount = (int)countValue;
+        segment.dupValue = dupValue;
+        segment.kind = Tokens::classifyValue(dupValue);
+        result.dataLines.push_back(segment);
+        return;
+    }
+
+    std::vector<std::string> elements = Tokens::splitByComma(rest);
+    if (elements.size() > 1) {
+        bool hasEmpty = false;
+        for (size_t index = 0; index < elements.size(); index = index + 1) {
+            if (elements[index].empty()) {
+                hasEmpty = true;
+            }
+        }
+        if (hasEmpty) {
+            addError(result, lineNumber, rawLine, "Sintassi array non valida", ERR_BAD_ARRAY);
+            return;
+        }
+        segment.isArray = true;
+        segment.elements = elements;
+        segment.kind = Tokens::classifyValue(elements[0]);
+        result.dataLines.push_back(segment);
+        return;
+    }
+
+    segment.initValue = rest;
+    segment.kind = Tokens::classifyValue(rest);
+    result.dataLines.push_back(segment);
 }
 
 static void parseCodeLine(ParseResult& result, const std::string& line, int lineNumber,

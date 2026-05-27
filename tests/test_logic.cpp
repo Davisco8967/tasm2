@@ -185,11 +185,73 @@ void test_parse_codeOutsideSection() {
     assert(result.errors[0].type == ERR_UNKNOWN_SECTION);
 }
 
+void test_parse_data_variants() {
+    std::string source =
+        ".data\n"
+        "num DB 5\n"
+        "uninit DW ?\n"
+        "arr DB 1, 2, 3\n"
+        "buf DB 10 DUP(0)\n"
+        "msg DB \"ciao\", 0\n";
+    ParseResult result = Parser::parseSource(source);
+    assert(result.errors.empty());
+    assert(result.dataLines.size() == 5);
+
+    assert(result.dataLines[0].name == "num");
+    assert(result.dataLines[0].type == TYPE_DB);
+    assert(result.dataLines[0].initValue == "5");
+    assert(result.dataLines[0].isArray == false);
+    assert(result.dataLines[0].isDup == false);
+
+    assert(result.dataLines[1].name == "uninit");
+    assert(result.dataLines[1].type == TYPE_DW);
+    assert(result.dataLines[1].initValue == "?");
+
+    assert(result.dataLines[2].name == "arr");
+    assert(result.dataLines[2].isArray == true);
+    assert(result.dataLines[2].elements.size() == 3);
+    assert(result.dataLines[2].elements[1] == "2");
+
+    assert(result.dataLines[3].name == "buf");
+    assert(result.dataLines[3].isDup == true);
+    assert(result.dataLines[3].dupCount == 10);
+    assert(result.dataLines[3].dupValue == "0");
+
+    assert(result.dataLines[4].name == "msg");
+    assert(result.dataLines[4].isArray == true);
+    assert(result.dataLines[4].elements.size() == 2);
+    assert(result.dataLines[4].elements[0] == "\"ciao\"");
+    assert(result.dataLines[4].kind == VALUE_STRING);
+}
+
+void test_parse_data_badDirective() {
+    std::string source =
+        ".data\n"
+        "x DQ 1\n";
+    ParseResult result = Parser::parseSource(source);
+    assert(result.errors.size() == 1);
+    assert(result.errors[0].type == ERR_BAD_DATA_DIRECTIVE);
+    assert(result.dataLines.empty());
+}
+
+void test_parse_data_badArray() {
+    std::string source =
+        ".data\n"
+        "arr DB 1,,2\n";
+    ParseResult result = Parser::parseSource(source);
+    assert(result.errors.size() == 1);
+    assert(result.errors[0].type == ERR_BAD_ARRAY);
+    assert(result.dataLines.empty());
+}
+
 int main() {
     test_initAppState_defaults();
     test_parse_sections_and_stack();
     test_parse_unknownSection();
     test_parse_codeOutsideSection();
+    test_parse_data_variants();
+    test_parse_data_badDirective();
+    test_parse_data_badArray();
     test_trim();
     test_toUpper();
     test_stripComment();
