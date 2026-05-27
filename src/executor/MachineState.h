@@ -6,14 +6,16 @@
 #include <vector>
 #include "structures/DataSegment.h"
 
-struct Variable {
+struct Variable
+{
     std::string name;
     int offset;
     DataType type;
     std::vector<uint8_t> bytes;
 };
 
-struct MachineState {
+struct MachineState
+{
     uint16_t ax;
     uint16_t bx;
     uint16_t cx;
@@ -23,6 +25,10 @@ struct MachineState {
     uint16_t bp;
     uint16_t sp;
     uint16_t ip;
+    uint16_t cs;
+    uint16_t ds;
+    uint16_t es;
+    uint16_t ss;
 
     bool carryFlag;
     bool zeroFlag;

@@ -164,6 +164,41 @@ void test_parse_macro_expanded_in_code() {
     assert(intCount == 2);
 }
 
+void test_registers_segment_roundtrip() {
+    MachineState state;
+    Registers::write16(state, "DS", 0x2000);
+    Registers::write16(state, "ES", 0x1234);
+    Registers::write16(state, "CS", 0x1000);
+    Registers::write16(state, "SS", 0x3000);
+    assert(Registers::read16(state, "DS") == 0x2000);
+    assert(Registers::read16(state, "ES") == 0x1234);
+    assert(Registers::read16(state, "CS") == 0x1000);
+    assert(Registers::read16(state, "SS") == 0x3000);
+    assert(Registers::is16BitRegister("DS"));
+    assert(Registers::is16BitRegister("SS"));
+}
+
+void test_executor_atdata_into_ds() {
+    ParseResult parseResult = Parser::parseSource(".code\nmov ax, @data\nmov ds, ax\nhlt\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, parseResult);
+    Executor::step(ctx);
+    Executor::step(ctx);
+    const MachineState& machine = Executor::current(ctx);
+    assert(machine.ax == 0x2000);
+    assert(machine.ds == 0x2000);
+}
+
+void test_executor_push_pop_segment() {
+    ParseResult parseResult = Parser::parseSource(".code\npush ds\npop bx\nhlt\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, parseResult);
+    Executor::step(ctx);
+    Executor::step(ctx);
+    const MachineState& machine = Executor::current(ctx);
+    assert(machine.bx == 0x2000);
+}
+
 void test_valueformat_byte_hex() {
     assert(ValueFormat::formatByte(0x0A, ENC_HEX) == "0Ah");
     assert(ValueFormat::formatByte(0xFF, ENC_HEX) == "FFh");
@@ -1326,6 +1361,9 @@ int main() {
     test_parse_standard_directives_no_errors();
     test_parse_unknown_directive_still_errors();
     test_parse_macro_expanded_in_code();
+    test_registers_segment_roundtrip();
+    test_executor_atdata_into_ds();
+    test_executor_push_pop_segment();
     test_registers_word_roundtrip();
     test_registers_byte_updates_word();
     test_registers_classification();
