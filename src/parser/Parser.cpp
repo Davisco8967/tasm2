@@ -213,6 +213,83 @@ static void parseDataLine(ParseResult& result, const std::string& line, int line
 
 static void parseCodeLine(ParseResult& result, const std::string& line, int lineNumber,
                           const std::string& rawLine) {
+    std::string working = Tokens::trim(line);
+
+    bool isLabel = false;
+    std::string labelName;
+    size_t firstWhitespace = working.find_first_of(" \t");
+    size_t colonPos = working.find(':');
+    if (colonPos != std::string::npos && (firstWhitespace == std::string::npos || colonPos < firstWhitespace)) {
+        labelName = Tokens::trim(working.substr(0, colonPos));
+        isLabel = true;
+        working = Tokens::trim(working.substr(colonPos + 1));
+    }
+
+    if (working.empty()) {
+        CodeSegment segment;
+        segment.opcode = OP_NONE;
+        segment.operand1 = "";
+        segment.operand2 = "";
+        segment.op1Type = OPERAND_NONE;
+        segment.op2Type = OPERAND_NONE;
+        segment.isLabel = isLabel;
+        segment.labelName = labelName;
+        segment.isComment = false;
+        segment.commentText = "";
+        result.codeLines.push_back(segment);
+        return;
+    }
+
+    size_t mnemonicSpace = working.find_first_of(" \t");
+    std::string mnemonic;
+    std::string rest;
+    if (mnemonicSpace == std::string::npos) {
+        mnemonic = working;
+        rest = "";
+    }
+    else {
+        mnemonic = working.substr(0, mnemonicSpace);
+        rest = Tokens::trim(working.substr(mnemonicSpace));
+    }
+
+    OpCode opcode = OP_NONE;
+    bool found = Tokens::lookupOpCode(mnemonic, opcode);
+    if (found == false) {
+        addError(result, lineNumber, rawLine, "Istruzione sconosciuta", ERR_UNKNOWN_OPCODE);
+        return;
+    }
+
+    std::string operand1 = "";
+    std::string operand2 = "";
+    int operandCount = 0;
+    if (rest.empty() == false) {
+        std::vector<std::string> operands = Tokens::splitByComma(rest);
+        operandCount = (int)operands.size();
+        if (operands.size() >= 1) {
+            operand1 = operands[0];
+        }
+        if (operands.size() >= 2) {
+            operand2 = operands[1];
+        }
+    }
+
+    int required = Tokens::expectedOperandCount(opcode);
+    if (operandCount < required) {
+        addError(result, lineNumber, rawLine, "Operandi mancanti", ERR_MISSING_OPERAND);
+        return;
+    }
+
+    CodeSegment segment;
+    segment.opcode = opcode;
+    segment.operand1 = operand1;
+    segment.operand2 = operand2;
+    segment.op1Type = Tokens::classifyOperand(operand1);
+    segment.op2Type = Tokens::classifyOperand(operand2);
+    segment.isLabel = isLabel;
+    segment.labelName = labelName;
+    segment.isComment = false;
+    segment.commentText = "";
+    result.codeLines.push_back(segment);
 }
 
 ParseResult Parser::parseSource(const std::string& source) {

@@ -244,6 +244,59 @@ void test_parse_data_badArray() {
     assert(result.dataLines.empty());
 }
 
+void test_parse_code_variants() {
+    std::string source =
+        ".code\n"
+        "start:\n"
+        "MOV AX, BX\n"
+        "INC CX\n"
+        "loop1: ADD AX, 5\n"
+        "NOP\n";
+    ParseResult result = Parser::parseSource(source);
+    assert(result.errors.empty());
+    assert(result.codeLines.size() == 5);
+
+    assert(result.codeLines[0].isLabel == true);
+    assert(result.codeLines[0].labelName == "start");
+    assert(result.codeLines[0].opcode == OP_NONE);
+
+    assert(result.codeLines[1].opcode == OP_MOV);
+    assert(result.codeLines[1].operand1 == "AX");
+    assert(result.codeLines[1].op1Type == OPERAND_REGISTER);
+    assert(result.codeLines[1].operand2 == "BX");
+    assert(result.codeLines[1].op2Type == OPERAND_REGISTER);
+
+    assert(result.codeLines[2].opcode == OP_INC);
+    assert(result.codeLines[2].operand1 == "CX");
+
+    assert(result.codeLines[3].isLabel == true);
+    assert(result.codeLines[3].labelName == "loop1");
+    assert(result.codeLines[3].opcode == OP_ADD);
+    assert(result.codeLines[3].op2Type == OPERAND_IMMEDIATE);
+
+    assert(result.codeLines[4].opcode == OP_NOP);
+}
+
+void test_parse_code_unknownOpcode() {
+    std::string source =
+        ".code\n"
+        "FOO AX, BX\n";
+    ParseResult result = Parser::parseSource(source);
+    assert(result.errors.size() == 1);
+    assert(result.errors[0].type == ERR_UNKNOWN_OPCODE);
+    assert(result.codeLines.empty());
+}
+
+void test_parse_code_missingOperand() {
+    std::string source =
+        ".code\n"
+        "MOV AX\n";
+    ParseResult result = Parser::parseSource(source);
+    assert(result.errors.size() == 1);
+    assert(result.errors[0].type == ERR_MISSING_OPERAND);
+    assert(result.codeLines.empty());
+}
+
 int main() {
     test_initAppState_defaults();
     test_parse_sections_and_stack();
@@ -252,6 +305,9 @@ int main() {
     test_parse_data_variants();
     test_parse_data_badDirective();
     test_parse_data_badArray();
+    test_parse_code_variants();
+    test_parse_code_unknownOpcode();
+    test_parse_code_missingOperand();
     test_trim();
     test_toUpper();
     test_stripComment();
