@@ -367,8 +367,120 @@ namespace {
         return false;
     }
 
+    int shiftCount(const MachineState& state, const CodeSegment& line) {
+        if (line.op2Type == OPERAND_NONE) {
+            return 1;
+        }
+        return Operands::readOperand(state, line.operand2, line.op2Type);
+    }
+
     bool executeShift(MachineState& state, const CodeSegment& line) {
-        return false;
+        if (line.opcode != OP_SHL && line.opcode != OP_SHR && line.opcode != OP_SAR &&
+            line.opcode != OP_ROL && line.opcode != OP_ROR && line.opcode != OP_RCL &&
+            line.opcode != OP_RCR) {
+            return false;
+        }
+        bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+        int width = 16;
+        int mask = 0xFFFF;
+        int topMask = 0x8000;
+        if (isByte) {
+            width = 8;
+            mask = 0xFF;
+            topMask = 0x80;
+        }
+        int value = Operands::readOperand(state, line.operand1, line.op1Type) & mask;
+        int count = shiftCount(state, line);
+        for (int iteration = 0; iteration < count; iteration = iteration + 1) {
+            if (line.opcode == OP_SHL) {
+                if ((value & topMask) != 0) {
+                    state.carryFlag = true;
+                }
+                else {
+                    state.carryFlag = false;
+                }
+                value = (value << 1) & mask;
+            }
+            else if (line.opcode == OP_SHR) {
+                if ((value & 1) != 0) {
+                    state.carryFlag = true;
+                }
+                else {
+                    state.carryFlag = false;
+                }
+                value = (value & mask) >> 1;
+            }
+            else if (line.opcode == OP_SAR) {
+                if ((value & 1) != 0) {
+                    state.carryFlag = true;
+                }
+                else {
+                    state.carryFlag = false;
+                }
+                bool negative = (value & topMask) != 0;
+                value = (value & mask) >> 1;
+                if (negative) {
+                    value = value | topMask;
+                }
+            }
+            else if (line.opcode == OP_ROL) {
+                int top = 0;
+                if ((value & topMask) != 0) {
+                    top = 1;
+                }
+                value = ((value << 1) | top) & mask;
+                if (top != 0) {
+                    state.carryFlag = true;
+                }
+                else {
+                    state.carryFlag = false;
+                }
+            }
+            else if (line.opcode == OP_ROR) {
+                int bottom = value & 1;
+                value = ((value >> 1) | (bottom << (width - 1))) & mask;
+                if (bottom != 0) {
+                    state.carryFlag = true;
+                }
+                else {
+                    state.carryFlag = false;
+                }
+            }
+            else if (line.opcode == OP_RCL) {
+                int oldCarry = 0;
+                if (state.carryFlag) {
+                    oldCarry = 1;
+                }
+                int top = 0;
+                if ((value & topMask) != 0) {
+                    top = 1;
+                }
+                value = ((value << 1) | oldCarry) & mask;
+                if (top != 0) {
+                    state.carryFlag = true;
+                }
+                else {
+                    state.carryFlag = false;
+                }
+            }
+            else if (line.opcode == OP_RCR) {
+                int oldCarry = 0;
+                if (state.carryFlag) {
+                    oldCarry = 1;
+                }
+                int bottom = value & 1;
+                value = ((value >> 1) | (oldCarry << (width - 1))) & mask;
+                if (bottom != 0) {
+                    state.carryFlag = true;
+                }
+                else {
+                    state.carryFlag = false;
+                }
+            }
+        }
+        Flags::updateZeroSignParity(state, value, isByte);
+        Operands::writeOperand(state, line.operand1, line.op1Type, value);
+        return true;
     }
 
     bool executeControlFlow(ExecutionContext& ctx, MachineState& state, const CodeSegment& line, int fallthrough) {

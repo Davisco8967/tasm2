@@ -818,6 +818,44 @@ void test_executor_test_keeps_dest() {
     assert(state.zeroFlag == false);
 }
 
+void test_executor_shl() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 1\nSHL AX, 3\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 8);
+}
+
+void test_executor_shr() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 8\nSHR AX, 2\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 2);
+}
+
+void test_executor_rol() {
+    ParseResult result = Parser::parseSource(".code\nMOV AL, 81h\nROL AL, 1\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read8(state, "AL") == 0x03);
+    assert(state.carryFlag == true);
+}
+
+void test_executor_ror() {
+    ParseResult result = Parser::parseSource(".code\nMOV AL, 01h\nROR AL, 1\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read8(state, "AL") == 0x80);
+    assert(state.carryFlag == true);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
@@ -862,6 +900,10 @@ int main() {
     test_executor_or_xor();
     test_executor_not();
     test_executor_test_keeps_dest();
+    test_executor_shl();
+    test_executor_shr();
+    test_executor_rol();
+    test_executor_ror();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();
