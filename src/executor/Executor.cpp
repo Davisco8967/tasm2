@@ -130,7 +130,42 @@ namespace {
         return false;
     }
 
+    int variableOffset(const MachineState& state, const std::string& name) {
+        int index = 0;
+        if (Memory::findVariable(state, name, index)) {
+            return state.variables[index].offset;
+        }
+        return 0;
+    }
+
     bool executeDataMove(MachineState& state, const CodeSegment& line) {
+        if (line.opcode == OP_MOV) {
+            int value = Operands::readOperand(state, line.operand2, line.op2Type);
+            Operands::writeOperand(state, line.operand1, line.op1Type, value);
+            return true;
+        }
+        if (line.opcode == OP_XCHG) {
+            int first = Operands::readOperand(state, line.operand1, line.op1Type);
+            int second = Operands::readOperand(state, line.operand2, line.op2Type);
+            Operands::writeOperand(state, line.operand1, line.op1Type, second);
+            Operands::writeOperand(state, line.operand2, line.op2Type, first);
+            return true;
+        }
+        if (line.opcode == OP_PUSH) {
+            int value = Operands::readOperand(state, line.operand1, line.op1Type);
+            Memory::pushWord(state, (uint16_t)(value & 0xFFFF));
+            return true;
+        }
+        if (line.opcode == OP_POP) {
+            uint16_t value = Memory::popWord(state);
+            Operands::writeOperand(state, line.operand1, line.op1Type, (int)value);
+            return true;
+        }
+        if (line.opcode == OP_LEA) {
+            int offset = variableOffset(state, line.operand2);
+            Operands::writeOperand(state, line.operand1, line.op1Type, offset);
+            return true;
+        }
         return false;
     }
 

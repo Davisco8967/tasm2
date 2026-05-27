@@ -645,6 +645,50 @@ void test_executor_stepback_at_start() {
     assert(ctx.history.size() == 1);
 }
 
+void test_executor_mov() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 5\nMOV BX, AX\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 5);
+    assert(Registers::read16(state, "BX") == 5);
+}
+
+void test_executor_xchg() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 1\nMOV BX, 2\nXCHG AX, BX\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 2);
+    assert(Registers::read16(state, "BX") == 1);
+}
+
+void test_executor_push_pop() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 1234h\nPUSH AX\nMOV AX, 0\nPOP BX\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "BX") == 0x1234);
+}
+
+void test_executor_lea() {
+    ParseResult result = Parser::parseSource(
+        ".data\n"
+        "first DB 0\n"
+        "second DB 0\n"
+        ".code\n"
+        "LEA BX, second\n"
+        "HLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "BX") == 1);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
@@ -672,6 +716,10 @@ int main() {
     test_executor_init_state_defaults();
     test_executor_init_labels();
     test_executor_stepback_at_start();
+    test_executor_mov();
+    test_executor_xchg();
+    test_executor_push_pop();
+    test_executor_lea();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();
