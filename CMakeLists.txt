@@ -34,6 +34,7 @@ target_link_libraries(TASM2_IDE
 add_executable(tasm2_tests
     tests/test_logic.cpp
     src/ui/ValueFormat.cpp
+    src/ui/DataView.cpp
     src/app/AppState.cpp
     src/filesystem/FileManager.cpp
     src/app/Actions.cpp

@@ -17,6 +17,7 @@
 #include "executor/Flags.h"
 #include "executor/Executor.h"
 #include "ui/ValueFormat.h"
+#include "ui/DataView.h"
 #include "parser/Macros.h"
 
 void test_macro_no_params() {
@@ -261,6 +262,74 @@ void test_valueformat_register_text_falls_back_to_hex() {
     assert(ValueFormat::formatRegisterWord(0x1234, ENC_TEXT) == "1234h");
     assert(ValueFormat::formatRegisterByte(0x0A, ENC_TEXT) == "0Ah");
     assert(ValueFormat::formatRegisterWord(4660, ENC_DEC) == "4660");
+}
+
+void test_dataView_typeName() {
+    assert(DataView::dataTypeName(TYPE_DB) == "DB");
+    assert(DataView::dataTypeName(TYPE_DW) == "DW");
+    assert(DataView::dataTypeName(TYPE_DD) == "DD");
+}
+
+void test_dataView_typeWidth() {
+    assert(DataView::typeByteWidth(TYPE_DB) == 1);
+    assert(DataView::typeByteWidth(TYPE_DW) == 2);
+    assert(DataView::typeByteWidth(TYPE_DD) == 4);
+}
+
+void test_dataView_singleByte() {
+    Variable variable;
+    variable.name = "x";
+    variable.offset = 0;
+    variable.type = TYPE_DB;
+    variable.bytes.push_back(0x0A);
+    std::vector<std::string> elements = DataView::formatVariableElements(variable, ENC_HEX);
+    assert(elements.size() == 1);
+    assert(elements[0] == "0Ah");
+}
+
+void test_dataView_wordArray() {
+    Variable variable;
+    variable.name = "arr";
+    variable.offset = 0;
+    variable.type = TYPE_DW;
+    variable.bytes.push_back(0x34);
+    variable.bytes.push_back(0x12);
+    variable.bytes.push_back(0x78);
+    variable.bytes.push_back(0x56);
+    variable.bytes.push_back(0xCD);
+    variable.bytes.push_back(0xAB);
+    std::vector<std::string> elements = DataView::formatVariableElements(variable, ENC_HEX);
+    assert(elements.size() == 3);
+    assert(elements[0] == "1234h");
+    assert(elements[1] == "5678h");
+    assert(elements[2] == "ABCDh");
+}
+
+void test_dataView_dwordArray() {
+    Variable variable;
+    variable.name = "d";
+    variable.offset = 0;
+    variable.type = TYPE_DD;
+    variable.bytes.push_back(0xCD);
+    variable.bytes.push_back(0xAB);
+    variable.bytes.push_back(0x34);
+    variable.bytes.push_back(0x12);
+    std::vector<std::string> elements = DataView::formatVariableElements(variable, ENC_HEX);
+    assert(elements.size() == 1);
+    assert(elements[0] == "1234ABCDh");
+}
+
+void test_dataView_residualBytes() {
+    Variable variable;
+    variable.name = "p";
+    variable.offset = 0;
+    variable.type = TYPE_DW;
+    variable.bytes.push_back(0x34);
+    variable.bytes.push_back(0x12);
+    variable.bytes.push_back(0xFF);
+    std::vector<std::string> elements = DataView::formatVariableElements(variable, ENC_HEX);
+    assert(elements.size() == 1);
+    assert(elements[0] == "1234h");
 }
 
 void test_formatDword_hex() {
@@ -1392,6 +1461,12 @@ int main() {
     test_valueformat_text_nonprintable();
     test_valueformat_text_word_memory_order();
     test_valueformat_register_text_falls_back_to_hex();
+    test_dataView_typeName();
+    test_dataView_typeWidth();
+    test_dataView_singleByte();
+    test_dataView_wordArray();
+    test_dataView_dwordArray();
+    test_dataView_residualBytes();
     test_formatDword_hex();
     test_formatDword_dec();
     test_formatDword_bin();
