@@ -15,4 +15,12 @@ void initAppState(AppState& state) {
     state.showHelpWindow = false;
     state.editorNeedsReload = false;
     state.editorNeedsParse = true;
+    state.execCtx.code.clear();
+    state.execCtx.labels.clear();
+    state.execCtx.history.clear();
+    state.encoding = ENC_HEX;
+    state.autoPlaySpeed = 2.0f;
+    state.isPlaying = false;
+    state.playAccumulator = 0.0f;
+    state.executorNeedsInit = false;
 }

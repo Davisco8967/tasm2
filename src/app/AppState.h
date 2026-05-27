@@ -7,6 +7,8 @@
 #include "structures/DataSegment.h"
 #include "structures/CodeSegment.h"
 #include "parser/ParseResult.h"
+#include "ui/ValueFormat.h"
+#include "executor/Executor.h"
 
 enum AppScreen {
     SCREEN_WELCOME,
@@ -36,6 +38,12 @@ struct AppState {
     bool showHelpWindow;
     bool editorNeedsReload;
     bool editorNeedsParse;
+    ExecutionContext execCtx;
+    ValueEncoding encoding;
+    float autoPlaySpeed;
+    bool isPlaying;
+    float playAccumulator;
+    bool executorNeedsInit;
 };
 
 void initAppState(AppState& state);

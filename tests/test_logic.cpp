@@ -106,6 +106,13 @@ void test_initAppState_defaults() {
     assert(state.showHelpWindow == false);
     assert(state.editorNeedsReload == false);
     assert(state.editorNeedsParse == true);
+    assert(state.encoding == ENC_HEX);
+    assert(state.autoPlaySpeed == 2.0f);
+    assert(state.isPlaying == false);
+    assert(state.playAccumulator == 0.0f);
+    assert(state.executorNeedsInit == false);
+    assert(state.execCtx.code.empty());
+    assert(state.execCtx.history.empty());
 }
 
 void test_appScreen_hasExecutor() {
