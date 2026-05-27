@@ -3,13 +3,15 @@
 #include <imgui/imgui_impl_opengl3.h>
 #include <GLFW/glfw3.h>
 
-#include "app/AppState.h"
-#include "app/Actions.h"
-#include "ui/MenuBar.h"
-#include "ui/WelcomeScreen.h"
-#include "ui/IdeScreen.h"
-#include "ui/SaveDialog.h"
-#include "ui/Shortcuts.h"
+#include <app/AppState.h>
+#include <app/Actions.h>
+#include <ui/MenuBar.h>
+#include <ui/WelcomeScreen.h>
+#include <ui/IdeScreen.h>
+#include <ui/ExecutorScreen.h>
+#include <ui/HelpScreen.h>
+#include <ui/SaveDialog.h>
+#include <ui/Shortcuts.h>
 
 int main() {
     if (!glfwInit()) {
@@ -52,9 +54,14 @@ int main() {
         if (state.currentScreen == SCREEN_WELCOME) {
             WelcomeScreen::render(state);
         }
-        else {
+        else if (state.currentScreen == SCREEN_IDE) {
             IdeScreen::render(state);
         }
+        else {
+            ExecutorScreen::render(state);
+        }
+
+        HelpScreen::render(state);
 
         Shortcuts::handle(state);
         SaveDialog::render(state);
