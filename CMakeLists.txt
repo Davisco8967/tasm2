@@ -28,3 +28,8 @@ target_link_libraries(TASM2_IDE
     imm32
     comdlg32
 )
+
+add_executable(tasm2_tests
+    tests/test_logic.cpp
+    src/app/AppState.cpp
+)
