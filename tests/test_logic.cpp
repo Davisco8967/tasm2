@@ -1,9 +1,11 @@
 #include <cassert>
 #include <cstdio>
 #include <string>
+#include <vector>
 #include "app/AppState.h"
 #include "filesystem/FileManager.h"
 #include "app/Actions.h"
+#include "parser/Tokens.h"
 
 void test_initAppState_defaults() {
     AppState state;
@@ -83,8 +85,42 @@ void test_executePending_quit_setsConfirmedQuit() {
     assert(state.pendingAction == ACTION_NONE);
 }
 
+void test_trim() {
+    assert(Tokens::trim("  ciao  ") == "ciao");
+    assert(Tokens::trim("\tx\t") == "x");
+    assert(Tokens::trim("") == "");
+}
+
+void test_toUpper() {
+    assert(Tokens::toUpper("MovAx") == "MOVAX");
+    assert(Tokens::toUpper("123") == "123");
+}
+
+void test_stripComment() {
+    assert(Tokens::stripComment("MOV AX, 5 ; commento") == "MOV AX, 5 ");
+    assert(Tokens::stripComment("msg DB \"a;b\"") == "msg DB \"a;b\"");
+    assert(Tokens::stripComment("; tutto") == "");
+    assert(Tokens::stripComment("nessun commento") == "nessun commento");
+}
+
+void test_splitByComma() {
+    std::vector<std::string> first = Tokens::splitByComma("1, 2, 3");
+    assert(first.size() == 3);
+    assert(first[0] == "1");
+    assert(first[1] == "2");
+    assert(first[2] == "3");
+    std::vector<std::string> second = Tokens::splitByComma("\"a,b\", c");
+    assert(second.size() == 2);
+    assert(second[0] == "\"a,b\"");
+    assert(second[1] == "c");
+}
+
 int main() {
     test_initAppState_defaults();
+    test_trim();
+    test_toUpper();
+    test_stripComment();
+    test_splitByComma();
     test_writeThenRead_roundTrip();
     test_readMissingFile_returnsFalse();
     test_requestNew_whenModified_opensDialog();

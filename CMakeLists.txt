@@ -34,5 +34,6 @@ add_executable(tasm2_tests
     src/app/AppState.cpp
     src/filesystem/FileManager.cpp
     src/app/Actions.cpp
+    src/parser/Tokens.cpp
 )
 target_link_libraries(tasm2_tests comdlg32)
