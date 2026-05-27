@@ -15,6 +15,46 @@
 #include "executor/Operands.h"
 #include "executor/Flags.h"
 #include "executor/Executor.h"
+#include "ui/ValueFormat.h"
+
+void test_valueformat_byte_hex() {
+    assert(ValueFormat::formatByte(0x0A, ENC_HEX) == "0Ah");
+    assert(ValueFormat::formatByte(0xFF, ENC_HEX) == "FFh");
+}
+
+void test_valueformat_word_hex() {
+    assert(ValueFormat::formatWord(0x1234, ENC_HEX) == "1234h");
+    assert(ValueFormat::formatWord(0x0000, ENC_HEX) == "0000h");
+}
+
+void test_valueformat_decimal() {
+    assert(ValueFormat::formatByte(10, ENC_DEC) == "10");
+    assert(ValueFormat::formatWord(4660, ENC_DEC) == "4660");
+}
+
+void test_valueformat_binary() {
+    assert(ValueFormat::formatByte(0x0A, ENC_BIN) == "00001010b");
+    assert(ValueFormat::formatWord(0x0001, ENC_BIN) == "0000000000000001b");
+}
+
+void test_valueformat_text_printable() {
+    assert(ValueFormat::formatByte((uint8_t)'A', ENC_TEXT) == "A");
+}
+
+void test_valueformat_text_nonprintable() {
+    assert(ValueFormat::formatByte(0x0A, ENC_TEXT) == ".");
+}
+
+void test_valueformat_text_word_memory_order() {
+    uint16_t value = (uint16_t)('B' << 8 | 'A');
+    assert(ValueFormat::formatWord(value, ENC_TEXT) == "AB");
+}
+
+void test_valueformat_register_text_falls_back_to_hex() {
+    assert(ValueFormat::formatRegisterWord(0x1234, ENC_TEXT) == "1234h");
+    assert(ValueFormat::formatRegisterByte(0x0A, ENC_TEXT) == "0Ah");
+    assert(ValueFormat::formatRegisterWord(4660, ENC_DEC) == "4660");
+}
 
 void test_initAppState_defaults() {
     AppState state;
@@ -1078,6 +1118,14 @@ void test_executor_stepback_restores_memory() {
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
+    test_valueformat_byte_hex();
+    test_valueformat_word_hex();
+    test_valueformat_decimal();
+    test_valueformat_binary();
+    test_valueformat_text_printable();
+    test_valueformat_text_nonprintable();
+    test_valueformat_text_word_memory_order();
+    test_valueformat_register_text_falls_back_to_hex();
     test_registers_word_roundtrip();
     test_registers_byte_updates_word();
     test_registers_classification();
