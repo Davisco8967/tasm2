@@ -8,6 +8,8 @@
 #include <unordered_map>
 #include <map>
 #include <regex>
+#include <cstdint>
+#include <cassert>
 #include "imgui.h"
 
 class TextEditor
