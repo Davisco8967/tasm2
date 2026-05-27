@@ -1,5 +1,6 @@
 #include <cassert>
 #include <cstdio>
+#include <cmath>
 #include <string>
 #include <vector>
 #include "app/AppState.h"
@@ -54,6 +55,38 @@ void test_valueformat_register_text_falls_back_to_hex() {
     assert(ValueFormat::formatRegisterWord(0x1234, ENC_TEXT) == "1234h");
     assert(ValueFormat::formatRegisterByte(0x0A, ENC_TEXT) == "0Ah");
     assert(ValueFormat::formatRegisterWord(4660, ENC_DEC) == "4660");
+}
+
+void test_autoplay_one_step_at_one_ips() {
+    float accumulator = 0.0f;
+    int steps = ValueFormat::autoPlayStepCount(accumulator, 1.0f, 1.0f);
+    assert(steps == 1);
+    assert(std::fabs(accumulator) < 0.001f);
+}
+
+void test_autoplay_two_steps_at_two_ips() {
+    float accumulator = 0.0f;
+    int steps = ValueFormat::autoPlayStepCount(accumulator, 1.0f, 2.0f);
+    assert(steps == 2);
+}
+
+void test_autoplay_accumulates_below_threshold() {
+    float accumulator = 0.0f;
+    int steps = ValueFormat::autoPlayStepCount(accumulator, 0.4f, 1.0f);
+    assert(steps == 0);
+    assert(std::fabs(accumulator - 0.4f) < 0.001f);
+    steps = ValueFormat::autoPlayStepCount(accumulator, 0.4f, 1.0f);
+    assert(steps == 0);
+    assert(std::fabs(accumulator - 0.8f) < 0.001f);
+    steps = ValueFormat::autoPlayStepCount(accumulator, 0.4f, 1.0f);
+    assert(steps == 1);
+    assert(std::fabs(accumulator - 0.2f) < 0.001f);
+}
+
+void test_autoplay_zero_speed_no_steps() {
+    float accumulator = 0.0f;
+    int steps = ValueFormat::autoPlayStepCount(accumulator, 1.0f, 0.0f);
+    assert(steps == 0);
 }
 
 void test_initAppState_defaults() {
@@ -1126,6 +1159,10 @@ int main() {
     test_valueformat_text_nonprintable();
     test_valueformat_text_word_memory_order();
     test_valueformat_register_text_falls_back_to_hex();
+    test_autoplay_one_step_at_one_ips();
+    test_autoplay_two_steps_at_two_ips();
+    test_autoplay_accumulates_below_threshold();
+    test_autoplay_zero_speed_no_steps();
     test_registers_word_roundtrip();
     test_registers_byte_updates_word();
     test_registers_classification();

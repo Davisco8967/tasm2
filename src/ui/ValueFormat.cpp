@@ -76,3 +76,17 @@ std::string ValueFormat::formatRegisterWord(uint16_t value, ValueEncoding encodi
     }
     return formatWord(value, effective);
 }
+
+int ValueFormat::autoPlayStepCount(float& accumulator, float deltaTime, float speed) {
+    if (speed <= 0.0f) {
+        return 0;
+    }
+    accumulator = accumulator + deltaTime;
+    float interval = 1.0f / speed;
+    int steps = 0;
+    while (accumulator >= interval) {
+        accumulator = accumulator - interval;
+        steps = steps + 1;
+    }
+    return steps;
+}
