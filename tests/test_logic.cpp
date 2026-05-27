@@ -115,12 +115,56 @@ void test_splitByComma() {
     assert(second[1] == "c");
 }
 
+void test_isRegister() {
+    assert(Tokens::isRegister("AX") == true);
+    assert(Tokens::isRegister("ax") == true);
+    assert(Tokens::isRegister("SI") == true);
+    assert(Tokens::isRegister("foo") == false);
+}
+
+void test_lookupOpCode() {
+    OpCode code = OP_NONE;
+    assert(Tokens::lookupOpCode("MOV", code) == true);
+    assert(code == OP_MOV);
+    assert(Tokens::lookupOpCode("jmp", code) == true);
+    assert(code == OP_JMP);
+    assert(Tokens::lookupOpCode("xyz", code) == false);
+}
+
+void test_expectedOperandCount() {
+    assert(Tokens::expectedOperandCount(OP_MOV) == 2);
+    assert(Tokens::expectedOperandCount(OP_JMP) == 1);
+    assert(Tokens::expectedOperandCount(OP_NOP) == 0);
+}
+
+void test_classifyValue() {
+    assert(Tokens::classifyValue("\"ciao\"") == VALUE_STRING);
+    assert(Tokens::classifyValue("'A'") == VALUE_STRING);
+    assert(Tokens::classifyValue("10") == VALUE_NUMBER);
+    assert(Tokens::classifyValue("0Ah") == VALUE_NUMBER);
+}
+
+void test_classifyOperand() {
+    assert(Tokens::classifyOperand("AX") == OPERAND_REGISTER);
+    assert(Tokens::classifyOperand("5") == OPERAND_IMMEDIATE);
+    assert(Tokens::classifyOperand("0Ah") == OPERAND_IMMEDIATE);
+    assert(Tokens::classifyOperand("'A'") == OPERAND_IMMEDIATE);
+    assert(Tokens::classifyOperand("[BX+SI]") == OPERAND_INDEXED);
+    assert(Tokens::classifyOperand("var") == OPERAND_MEMORY);
+    assert(Tokens::classifyOperand("") == OPERAND_NONE);
+}
+
 int main() {
     test_initAppState_defaults();
     test_trim();
     test_toUpper();
     test_stripComment();
     test_splitByComma();
+    test_isRegister();
+    test_lookupOpCode();
+    test_expectedOperandCount();
+    test_classifyValue();
+    test_classifyOperand();
     test_writeThenRead_roundTrip();
     test_readMissingFile_returnsFalse();
     test_requestNew_whenModified_opensDialog();
