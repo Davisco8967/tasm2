@@ -557,6 +557,40 @@ void test_flags_clear_carry_overflow() {
     assert(state.overflowFlag == false);
 }
 
+void test_operands_read_register() {
+    MachineState state;
+    Registers::write16(state, "BX", 0x00AA);
+    assert(Operands::readOperand(state, "BX", OPERAND_REGISTER) == 0x00AA);
+    Registers::write8(state, "CL", 0x05);
+    assert(Operands::readOperand(state, "CL", OPERAND_REGISTER) == 5);
+}
+
+void test_operands_read_immediate() {
+    MachineState state;
+    assert(Operands::readOperand(state, "10", OPERAND_IMMEDIATE) == 10);
+    assert(Operands::readOperand(state, "0Fh", OPERAND_IMMEDIATE) == 15);
+}
+
+void test_operands_write_register() {
+    MachineState state;
+    Operands::writeOperand(state, "AX", OPERAND_REGISTER, 0x1234);
+    assert(Registers::read16(state, "AX") == 0x1234);
+    Operands::writeOperand(state, "AL", OPERAND_REGISTER, 0x99);
+    assert(Registers::read8(state, "AL") == 0x99);
+}
+
+void test_operands_read_write_memory() {
+    MachineState state;
+    Variable var;
+    var.name = "num";
+    var.offset = 0;
+    var.type = TYPE_DW;
+    var.bytes.assign(2, 0);
+    state.variables.push_back(var);
+    Operands::writeOperand(state, "num", OPERAND_MEMORY, 0x0102);
+    assert(Operands::readOperand(state, "num", OPERAND_MEMORY) == 0x0102);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
@@ -576,6 +610,10 @@ int main() {
     test_flags_add_carry();
     test_flags_sub_borrow();
     test_flags_clear_carry_overflow();
+    test_operands_read_register();
+    test_operands_read_immediate();
+    test_operands_write_register();
+    test_operands_read_write_memory();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();

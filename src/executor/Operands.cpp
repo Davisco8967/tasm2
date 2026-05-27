@@ -1,5 +1,62 @@
 #include "executor/Operands.h"
 #include "parser/Tokens.h"
+#include "executor/Registers.h"
+#include "executor/Memory.h"
+#include <vector>
+
+namespace {
+    std::vector<std::string> splitByPlus(const std::string& text) {
+        std::vector<std::string> parts;
+        std::string current;
+        for (size_t index = 0; index < text.size(); index = index + 1) {
+            if (text[index] == '+') {
+                parts.push_back(Tokens::trim(current));
+                current = "";
+            }
+            else {
+                current += text[index];
+            }
+        }
+        parts.push_back(Tokens::trim(current));
+        return parts;
+    }
+
+    int effectiveOffset(const MachineState& state, const std::string& operand) {
+        std::string inner = operand;
+        size_t open = inner.find('[');
+        size_t close = inner.find(']');
+        if (open != std::string::npos && close != std::string::npos && close > open) {
+            inner = inner.substr(open + 1, close - open - 1);
+        }
+        std::vector<std::string> parts = splitByPlus(inner);
+        int total = 0;
+        for (size_t index = 0; index < parts.size(); index = index + 1) {
+            std::string part = parts[index];
+            if (part.empty()) {
+                continue;
+            }
+            if (Registers::is16BitRegister(part)) {
+                total = total + (int)Registers::read16(state, part);
+            }
+            else if (Registers::is8BitRegister(part)) {
+                total = total + (int)Registers::read8(state, part);
+            }
+            else {
+                int number = 0;
+                if (Operands::parseNumber(part, number)) {
+                    total = total + number;
+                }
+                else {
+                    int varIndex = 0;
+                    if (Memory::findVariable(state, part, varIndex)) {
+                        total = total + state.variables[varIndex].offset;
+                    }
+                }
+            }
+        }
+        return total;
+    }
+}
 
 bool Operands::parseNumber(const std::string& token, int& outValue) {
     std::string trimmed = Tokens::trim(token);
@@ -83,8 +140,59 @@ bool Operands::parseNumber(const std::string& token, int& outValue) {
 }
 
 int Operands::readOperand(const MachineState& state, const std::string& operand, OperandType type) {
+    if (type == OPERAND_REGISTER) {
+        if (Registers::is8BitRegister(operand)) {
+            return (int)Registers::read8(state, operand);
+        }
+        return (int)Registers::read16(state, operand);
+    }
+    if (type == OPERAND_IMMEDIATE) {
+        int value = 0;
+        Operands::parseNumber(operand, value);
+        return value;
+    }
+    if (type == OPERAND_MEMORY) {
+        int index = 0;
+        if (Memory::findVariable(state, operand, index)) {
+            if (state.variables[index].type == TYPE_DB) {
+                return (int)Memory::readVarByte(state, operand);
+            }
+            return (int)Memory::readVarWord(state, operand);
+        }
+        return 0;
+    }
+    if (type == OPERAND_INDEXED) {
+        int offset = effectiveOffset(state, operand);
+        return (int)Memory::readWordAtOffset(state, offset);
+    }
     return 0;
 }
 
 void Operands::writeOperand(MachineState& state, const std::string& operand, OperandType type, int value) {
+    if (type == OPERAND_REGISTER) {
+        if (Registers::is8BitRegister(operand)) {
+            Registers::write8(state, operand, (uint8_t)(value & 0xFF));
+        }
+        else {
+            Registers::write16(state, operand, (uint16_t)(value & 0xFFFF));
+        }
+        return;
+    }
+    if (type == OPERAND_MEMORY) {
+        int index = 0;
+        if (Memory::findVariable(state, operand, index)) {
+            if (state.variables[index].type == TYPE_DB) {
+                Memory::writeVarByte(state, operand, (uint8_t)(value & 0xFF));
+            }
+            else {
+                Memory::writeVarWord(state, operand, (uint16_t)(value & 0xFFFF));
+            }
+        }
+        return;
+    }
+    if (type == OPERAND_INDEXED) {
+        int offset = effectiveOffset(state, operand);
+        Memory::writeWordAtOffset(state, offset, (uint16_t)(value & 0xFFFF));
+        return;
+    }
 }
