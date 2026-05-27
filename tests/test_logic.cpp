@@ -12,6 +12,7 @@
 #include "executor/MachineState.h"
 #include "executor/Registers.h"
 #include "executor/Memory.h"
+#include "executor/Operands.h"
 
 void test_initAppState_defaults() {
     AppState state;
@@ -483,6 +484,40 @@ void test_memory_find_by_offset() {
     assert(Memory::findVariableByOffset(state, 99, index) == false);
 }
 
+void test_operands_parse_decimal() {
+    int value = -1;
+    assert(Operands::parseNumber("42", value) == true);
+    assert(value == 42);
+    assert(Operands::parseNumber("-7", value) == true);
+    assert(value == -7);
+}
+
+void test_operands_parse_hex() {
+    int value = -1;
+    assert(Operands::parseNumber("0Ah", value) == true);
+    assert(value == 10);
+    assert(Operands::parseNumber("100h", value) == true);
+    assert(value == 256);
+}
+
+void test_operands_parse_binary() {
+    int value = -1;
+    assert(Operands::parseNumber("1010b", value) == true);
+    assert(value == 10);
+}
+
+void test_operands_parse_char() {
+    int value = -1;
+    assert(Operands::parseNumber("'A'", value) == true);
+    assert(value == 65);
+}
+
+void test_operands_parse_invalid() {
+    int value = -1;
+    assert(Operands::parseNumber("xyz", value) == false);
+    assert(Operands::parseNumber("", value) == false);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
@@ -493,6 +528,11 @@ int main() {
     test_memory_variable_word();
     test_memory_variable_byte();
     test_memory_find_by_offset();
+    test_operands_parse_decimal();
+    test_operands_parse_hex();
+    test_operands_parse_binary();
+    test_operands_parse_char();
+    test_operands_parse_invalid();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();

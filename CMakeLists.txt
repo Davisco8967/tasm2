@@ -42,5 +42,6 @@ add_executable(tasm2_tests
     src/intellisense/Intellisense.cpp
     src/executor/Registers.cpp
     src/executor/Memory.cpp
+    src/executor/Operands.cpp
 )
 target_link_libraries(tasm2_tests comdlg32)
