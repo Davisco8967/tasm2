@@ -50,6 +50,24 @@ void MenuBar::render(AppState &state)
             {
                 state.autoPlaySpeed = 20.0f;
             }
+
+            ImGui::Separator();
+            ImGui::TextUnformatted("Registri principali");
+            int registerMode = 0;
+            if (state.splitMainRegisters)
+            {
+                registerMode = 1;
+            }
+            ImGui::RadioButton("Intero (16-bit)", &registerMode, 0);
+            ImGui::RadioButton("High e Low (XH/XL)", &registerMode, 1);
+            if (registerMode == 1)
+            {
+                state.splitMainRegisters = true;
+            }
+            else
+            {
+                state.splitMainRegisters = false;
+            }
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Aiuto"))
