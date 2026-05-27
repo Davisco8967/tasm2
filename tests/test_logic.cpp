@@ -110,6 +110,60 @@ void test_macro_unterminated() {
     assert(errors.size() == 1);
 }
 
+void test_parse_standard_directives_no_errors() {
+    std::string source =
+        ".model small\n"
+        ".386\n"
+        ".stack 100h\n"
+        ".data\n"
+        "msg db \"Hi$\"\n"
+        ".code\n"
+        "start:\n"
+        "mov ax, @data\n"
+        "mov ds, ax\n"
+        "main proc\n"
+        "mov ah, 4Ch\n"
+        "int 21h\n"
+        "main endp\n"
+        "end start\n";
+    ParseResult result = Parser::parseSource(source);
+    assert(result.errors.empty());
+}
+
+void test_parse_unknown_directive_still_errors() {
+    ParseResult result = Parser::parseSource(".code\n.pippo\n");
+    assert(result.errors.empty() == false);
+}
+
+void test_parse_macro_expanded_in_code() {
+    std::string source =
+        ".data\n"
+        "msg db \"Hi$\"\n"
+        ".code\n"
+        "stampa MACRO testo\n"
+        "mov dx, offset testo\n"
+        "mov ah, 09h\n"
+        "int 21h\n"
+        "ENDM\n"
+        "stampa msg\n"
+        "mov ah, 4Ch\n"
+        "int 21h\n";
+    ParseResult result = Parser::parseSource(source);
+    assert(result.errors.empty());
+    int movCount = 0;
+    int intCount = 0;
+    for (size_t index = 0; index < result.codeLines.size(); index = index + 1) {
+        if (result.codeLines[index].opcode == OP_MOV) {
+            movCount = movCount + 1;
+        }
+        if (result.codeLines[index].opcode == OP_INT) {
+            intCount = intCount + 1;
+        }
+    }
+    assert(movCount == 3);
+    assert(intCount == 2);
+}
+
 void test_valueformat_byte_hex() {
     assert(ValueFormat::formatByte(0x0A, ENC_HEX) == "0Ah");
     assert(ValueFormat::formatByte(0xFF, ENC_HEX) == "FFh");
@@ -1269,6 +1323,9 @@ int main() {
     test_macro_nested();
     test_macro_endm_without_macro();
     test_macro_unterminated();
+    test_parse_standard_directives_no_errors();
+    test_parse_unknown_directive_still_errors();
+    test_parse_macro_expanded_in_code();
     test_registers_word_roundtrip();
     test_registers_byte_updates_word();
     test_registers_classification();

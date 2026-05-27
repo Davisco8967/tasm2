@@ -1,25 +1,32 @@
 #include "parser/Parser.h"
 #include "parser/Tokens.h"
+#include "parser/Macros.h"
 
-enum ParseSection {
+enum ParseSection
+{
     SECTION_NONE,
     SECTION_STACK,
     SECTION_DATA,
     SECTION_CODE
 };
 
-static std::vector<std::string> splitLines(const std::string& source) {
+static std::vector<std::string> splitLines(const std::string &source)
+{
     std::vector<std::string> lines;
     std::string current;
-    for (size_t index = 0; index < source.size(); index = index + 1) {
+    for (size_t index = 0; index < source.size(); index = index + 1)
+    {
         char currentChar = source[index];
-        if (currentChar == '\n') {
+        if (currentChar == '\n')
+        {
             lines.push_back(current);
             current = "";
         }
-        else if (currentChar == '\r') {
+        else if (currentChar == '\r')
+        {
         }
-        else {
+        else
+        {
             current += currentChar;
         }
     }
@@ -27,66 +34,83 @@ static std::vector<std::string> splitLines(const std::string& source) {
     return lines;
 }
 
-static bool startsWith(const std::string& text, const std::string& prefix) {
-    if (text.size() < prefix.size()) {
+static bool startsWith(const std::string &text, const std::string &prefix)
+{
+    if (text.size() < prefix.size())
+    {
         return false;
     }
     return text.compare(0, prefix.size(), prefix) == 0;
 }
 
-static std::string extractComment(const std::string& rawLine) {
+static std::string extractComment(const std::string &rawLine)
+{
     bool insideSingle = false;
     bool insideDouble = false;
-    for (size_t index = 0; index < rawLine.size(); index = index + 1) {
+    for (size_t index = 0; index < rawLine.size(); index = index + 1)
+    {
         char currentChar = rawLine[index];
-        if (currentChar == '\'' && insideDouble == false) {
+        if (currentChar == '\'' && insideDouble == false)
+        {
             insideSingle = !insideSingle;
         }
-        else if (currentChar == '"' && insideSingle == false) {
+        else if (currentChar == '"' && insideSingle == false)
+        {
             insideDouble = !insideDouble;
         }
-        else if (currentChar == ';' && insideSingle == false && insideDouble == false) {
+        else if (currentChar == ';' && insideSingle == false && insideDouble == false)
+        {
             return Tokens::trim(rawLine.substr(index + 1));
         }
     }
     return "";
 }
 
-static long parseInteger(const std::string& token, bool& ok) {
+static long parseInteger(const std::string &token, bool &ok)
+{
     std::string trimmed = Tokens::trim(token);
     ok = false;
-    if (trimmed.empty()) {
+    if (trimmed.empty())
+    {
         return 0;
     }
     std::string upper = Tokens::toUpper(trimmed);
     int base = 10;
     std::string digits = upper;
     char last = upper[upper.size() - 1];
-    if (last == 'H') {
+    if (last == 'H')
+    {
         base = 16;
         digits = upper.substr(0, upper.size() - 1);
     }
-    else if (last == 'B') {
+    else if (last == 'B')
+    {
         base = 2;
         digits = upper.substr(0, upper.size() - 1);
     }
-    if (digits.empty()) {
+    if (digits.empty())
+    {
         return 0;
     }
     long value = 0;
-    for (size_t index = 0; index < digits.size(); index = index + 1) {
+    for (size_t index = 0; index < digits.size(); index = index + 1)
+    {
         char currentChar = digits[index];
         int digitValue = 0;
-        if (currentChar >= '0' && currentChar <= '9') {
+        if (currentChar >= '0' && currentChar <= '9')
+        {
             digitValue = currentChar - '0';
         }
-        else if (currentChar >= 'A' && currentChar <= 'F') {
+        else if (currentChar >= 'A' && currentChar <= 'F')
+        {
             digitValue = 10 + (currentChar - 'A');
         }
-        else {
+        else
+        {
             return 0;
         }
-        if (digitValue >= base) {
+        if (digitValue >= base)
+        {
             return 0;
         }
         value = value * base + digitValue;
@@ -95,8 +119,9 @@ static long parseInteger(const std::string& token, bool& ok) {
     return value;
 }
 
-static void addError(ParseResult& result, int lineNumber, const std::string& lineText,
-                     const std::string& message, ParseErrorType type) {
+static void addError(ParseResult &result, int lineNumber, const std::string &lineText,
+                     const std::string &message, ParseErrorType type)
+{
     ParseError error;
     error.lineNumber = lineNumber;
     error.lineText = lineText;
@@ -105,11 +130,84 @@ static void addError(ParseResult& result, int lineNumber, const std::string& lin
     result.errors.push_back(error);
 }
 
-static void parseDataLine(ParseResult& result, const std::string& line, int lineNumber,
-                          const std::string& rawLine) {
+static std::string firstToken(const std::string &upperLine)
+{
+    std::string trimmed = Tokens::trim(upperLine);
+    size_t space = trimmed.find_first_of(" \t");
+    if (space == std::string::npos)
+    {
+        return trimmed;
+    }
+    return trimmed.substr(0, space);
+}
+
+static std::string secondToken(const std::string &upperLine)
+{
+    std::string trimmed = Tokens::trim(upperLine);
+    size_t space = trimmed.find_first_of(" \t");
+    if (space == std::string::npos)
+    {
+        return "";
+    }
+    std::string rest = Tokens::trim(trimmed.substr(space));
+    size_t space2 = rest.find_first_of(" \t");
+    if (space2 == std::string::npos)
+    {
+        return rest;
+    }
+    return rest.substr(0, space2);
+}
+
+static bool matchesAny(const std::string &token, const char *list[], int count)
+{
+    for (int index = 0; index < count; index = index + 1)
+    {
+        if (token == list[index])
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool isIgnorableDotDirective(const std::string &upperLine)
+{
+    std::string token = firstToken(upperLine);
+    const char *list[] = {
+        ".386", ".386P", ".486", ".486P", ".586", ".586P", ".8086", ".186",
+        ".286", ".287", ".387", ".STARTUP", ".EXIT", ".CONST", ".DATA?",
+        ".FARDATA", ".FARDATA?", ".LIST", ".NOLIST", ".RADIX", ".SEQ", ".ALPHA"};
+    int count = (int)(sizeof(list) / sizeof(list[0]));
+    return matchesAny(token, list, count);
+}
+
+static bool isIgnorableDirective(const std::string &withoutComment)
+{
+    std::string upper = Tokens::toUpper(withoutComment);
+    std::string first = firstToken(upper);
+    const char *firstList[] = {
+        "END", "ASSUME", "ORG", "PUBLIC", "EXTRN", "EXTERN", "INCLUDE",
+        "INCLUDELIB", "TITLE", "SUBTITLE", "NAME", "PAGE", "GROUP", "EVEN",
+        "ALIGN", "COMMENT"};
+    int firstCount = (int)(sizeof(firstList) / sizeof(firstList[0]));
+    if (matchesAny(first, firstList, firstCount))
+    {
+        return true;
+    }
+    std::string second = secondToken(upper);
+    const char *secondList[] = {
+        "PROC", "ENDP", "SEGMENT", "ENDS", "EQU", "=", "LABEL", "STRUC", "RECORD"};
+    int secondCount = (int)(sizeof(secondList) / sizeof(secondList[0]));
+    return matchesAny(second, secondList, secondCount);
+}
+
+static void parseDataLine(ParseResult &result, const std::string &line, int lineNumber,
+                          const std::string &rawLine)
+{
     std::string working = Tokens::trim(line);
     size_t firstSpace = working.find_first_of(" \t");
-    if (firstSpace == std::string::npos) {
+    if (firstSpace == std::string::npos)
+    {
         addError(result, lineNumber, rawLine, "Direttiva dati non valida (atteso DB, DW o DD)", ERR_BAD_DATA_DIRECTIVE);
         return;
     }
@@ -118,32 +216,39 @@ static void parseDataLine(ParseResult& result, const std::string& line, int line
     size_t secondSpace = afterName.find_first_of(" \t");
     std::string directiveToken;
     std::string rest;
-    if (secondSpace == std::string::npos) {
+    if (secondSpace == std::string::npos)
+    {
         directiveToken = afterName;
         rest = "";
     }
-    else {
+    else
+    {
         directiveToken = afterName.substr(0, secondSpace);
         rest = Tokens::trim(afterName.substr(secondSpace));
     }
 
     std::string upperDirective = Tokens::toUpper(directiveToken);
     DataType dataType = TYPE_DB;
-    if (upperDirective == "DB") {
+    if (upperDirective == "DB")
+    {
         dataType = TYPE_DB;
     }
-    else if (upperDirective == "DW") {
+    else if (upperDirective == "DW")
+    {
         dataType = TYPE_DW;
     }
-    else if (upperDirective == "DD") {
+    else if (upperDirective == "DD")
+    {
         dataType = TYPE_DD;
     }
-    else {
+    else
+    {
         addError(result, lineNumber, rawLine, "Direttiva dati non valida (atteso DB, DW o DD)", ERR_BAD_DATA_DIRECTIVE);
         return;
     }
 
-    if (rest.empty()) {
+    if (rest.empty())
+    {
         addError(result, lineNumber, rawLine, "Direttiva dati non valida (atteso DB, DW o DD)", ERR_BAD_DATA_DIRECTIVE);
         return;
     }
@@ -158,7 +263,8 @@ static void parseDataLine(ParseResult& result, const std::string& line, int line
     segment.dupCount = 0;
     segment.dupValue = "";
 
-    if (rest == "?") {
+    if (rest == "?")
+    {
         segment.initValue = "?";
         result.dataLines.push_back(segment);
         return;
@@ -167,14 +273,16 @@ static void parseDataLine(ParseResult& result, const std::string& line, int line
     bool startsWithQuote = (rest[0] == '\'' || rest[0] == '"');
     std::string upperRest = Tokens::toUpper(rest);
     size_t dupPos = upperRest.find("DUP");
-    if (startsWithQuote == false && dupPos != std::string::npos) {
+    if (startsWithQuote == false && dupPos != std::string::npos)
+    {
         std::string countPart = Tokens::trim(rest.substr(0, dupPos));
         std::string afterDup = Tokens::trim(rest.substr(dupPos + 3));
         size_t openParen = afterDup.find('(');
         size_t closeParen = afterDup.rfind(')');
         bool ok = false;
         long countValue = parseInteger(countPart, ok);
-        if (ok == false || openParen == std::string::npos || closeParen == std::string::npos || closeParen < openParen) {
+        if (ok == false || openParen == std::string::npos || closeParen == std::string::npos || closeParen < openParen)
+        {
             addError(result, lineNumber, rawLine, "Sintassi array non valida", ERR_BAD_ARRAY);
             return;
         }
@@ -188,14 +296,18 @@ static void parseDataLine(ParseResult& result, const std::string& line, int line
     }
 
     std::vector<std::string> elements = Tokens::splitByComma(rest);
-    if (elements.size() > 1) {
+    if (elements.size() > 1)
+    {
         bool hasEmpty = false;
-        for (size_t index = 0; index < elements.size(); index = index + 1) {
-            if (elements[index].empty()) {
+        for (size_t index = 0; index < elements.size(); index = index + 1)
+        {
+            if (elements[index].empty())
+            {
                 hasEmpty = true;
             }
         }
-        if (hasEmpty) {
+        if (hasEmpty)
+        {
             addError(result, lineNumber, rawLine, "Sintassi array non valida", ERR_BAD_ARRAY);
             return;
         }
@@ -211,21 +323,24 @@ static void parseDataLine(ParseResult& result, const std::string& line, int line
     result.dataLines.push_back(segment);
 }
 
-static void parseCodeLine(ParseResult& result, const std::string& line, int lineNumber,
-                          const std::string& rawLine) {
+static void parseCodeLine(ParseResult &result, const std::string &line, int lineNumber,
+                          const std::string &rawLine)
+{
     std::string working = Tokens::trim(line);
 
     bool isLabel = false;
     std::string labelName;
     size_t firstWhitespace = working.find_first_of(" \t");
     size_t colonPos = working.find(':');
-    if (colonPos != std::string::npos && (firstWhitespace == std::string::npos || colonPos < firstWhitespace)) {
+    if (colonPos != std::string::npos && (firstWhitespace == std::string::npos || colonPos < firstWhitespace))
+    {
         labelName = Tokens::trim(working.substr(0, colonPos));
         isLabel = true;
         working = Tokens::trim(working.substr(colonPos + 1));
     }
 
-    if (working.empty()) {
+    if (working.empty())
+    {
         CodeSegment segment;
         segment.opcode = OP_NONE;
         segment.operand1 = "";
@@ -243,18 +358,21 @@ static void parseCodeLine(ParseResult& result, const std::string& line, int line
     size_t mnemonicSpace = working.find_first_of(" \t");
     std::string mnemonic;
     std::string rest;
-    if (mnemonicSpace == std::string::npos) {
+    if (mnemonicSpace == std::string::npos)
+    {
         mnemonic = working;
         rest = "";
     }
-    else {
+    else
+    {
         mnemonic = working.substr(0, mnemonicSpace);
         rest = Tokens::trim(working.substr(mnemonicSpace));
     }
 
     OpCode opcode = OP_NONE;
     bool found = Tokens::lookupOpCode(mnemonic, opcode);
-    if (found == false) {
+    if (found == false)
+    {
         addError(result, lineNumber, rawLine, "Istruzione sconosciuta", ERR_UNKNOWN_OPCODE);
         return;
     }
@@ -262,19 +380,23 @@ static void parseCodeLine(ParseResult& result, const std::string& line, int line
     std::string operand1 = "";
     std::string operand2 = "";
     int operandCount = 0;
-    if (rest.empty() == false) {
+    if (rest.empty() == false)
+    {
         std::vector<std::string> operands = Tokens::splitByComma(rest);
         operandCount = (int)operands.size();
-        if (operands.size() >= 1) {
+        if (operands.size() >= 1)
+        {
             operand1 = operands[0];
         }
-        if (operands.size() >= 2) {
+        if (operands.size() >= 2)
+        {
             operand2 = operands[1];
         }
     }
 
     int required = Tokens::expectedOperandCount(opcode);
-    if (operandCount < required) {
+    if (operandCount < required)
+    {
         addError(result, lineNumber, rawLine, "Operandi mancanti", ERR_MISSING_OPERAND);
         return;
     }
@@ -292,23 +414,42 @@ static void parseCodeLine(ParseResult& result, const std::string& line, int line
     result.codeLines.push_back(segment);
 }
 
-ParseResult Parser::parseSource(const std::string& source) {
+ParseResult Parser::parseSource(const std::string &source)
+{
     ParseResult result;
-    std::vector<std::string> lines = splitLines(source);
+    std::vector<std::string> rawLines = splitLines(source);
+    std::vector<SourceLine> sourceLines;
+    for (size_t index = 0; index < rawLines.size(); index = index + 1)
+    {
+        SourceLine entry;
+        entry.text = rawLines[index];
+        entry.originalLineNumber = (int)(index + 1);
+        sourceLines.push_back(entry);
+    }
+    std::vector<MacroError> macroErrors;
+    std::vector<SourceLine> lines = Macros::expand(sourceLines, macroErrors);
+    for (size_t index = 0; index < macroErrors.size(); index = index + 1)
+    {
+        addError(result, macroErrors[index].lineNumber, "", macroErrors[index].message, ERR_MACRO);
+    }
     ParseSection currentSection = SECTION_NONE;
 
-    for (size_t index = 0; index < lines.size(); index = index + 1) {
-        int lineNumber = (int)(index + 1);
-        const std::string& rawLine = lines[index];
+    for (size_t index = 0; index < lines.size(); index = index + 1)
+    {
+        int lineNumber = lines[index].originalLineNumber;
+        const std::string &rawLine = lines[index].text;
         std::string originalTrimmed = Tokens::trim(rawLine);
         std::string withoutComment = Tokens::trim(Tokens::stripComment(rawLine));
 
-        if (originalTrimmed.empty()) {
+        if (originalTrimmed.empty())
+        {
             continue;
         }
 
-        if (withoutComment.empty()) {
-            if (currentSection == SECTION_CODE) {
+        if (withoutComment.empty())
+        {
+            if (currentSection == SECTION_CODE)
+            {
                 CodeSegment segment;
                 segment.opcode = OP_NONE;
                 segment.operand1 = "";
@@ -325,50 +466,71 @@ ParseResult Parser::parseSource(const std::string& source) {
         }
 
         std::string upperLine = Tokens::toUpper(withoutComment);
-        if (withoutComment[0] == '.') {
-            if (upperLine == ".MODEL" || startsWith(upperLine, ".MODEL ")) {
+        if (withoutComment[0] == '.')
+        {
+            if (upperLine == ".MODEL" || startsWith(upperLine, ".MODEL "))
+            {
                 currentSection = SECTION_NONE;
             }
-            else if (upperLine == ".STACK" || startsWith(upperLine, ".STACK ")) {
+            else if (upperLine == ".STACK" || startsWith(upperLine, ".STACK "))
+            {
                 currentSection = SECTION_STACK;
                 StackData stackData;
                 stackData.directive = ".stack";
                 stackData.hasStart = false;
                 std::string rest = Tokens::trim(withoutComment.substr(6));
-                if (rest.empty()) {
+                if (rest.empty())
+                {
                     stackData.size = 0;
                 }
-                else {
+                else
+                {
                     bool ok = false;
                     long value = parseInteger(rest, ok);
-                    if (ok) {
+                    if (ok)
+                    {
                         stackData.size = (int)value;
                     }
-                    else {
+                    else
+                    {
                         stackData.size = 0;
                     }
                 }
                 result.stackLines.push_back(stackData);
             }
-            else if (upperLine == ".DATA") {
+            else if (upperLine == ".DATA")
+            {
                 currentSection = SECTION_DATA;
             }
-            else if (upperLine == ".CODE") {
+            else if (upperLine == ".CODE")
+            {
                 currentSection = SECTION_CODE;
             }
-            else {
+            else if (isIgnorableDotDirective(upperLine))
+            {
+            }
+            else
+            {
                 addError(result, lineNumber, rawLine, "Direttiva di sezione sconosciuta", ERR_UNKNOWN_SECTION);
             }
             continue;
         }
 
-        if (currentSection == SECTION_DATA) {
+        if (isIgnorableDirective(withoutComment))
+        {
+            continue;
+        }
+
+        if (currentSection == SECTION_DATA)
+        {
             parseDataLine(result, withoutComment, lineNumber, rawLine);
         }
-        else if (currentSection == SECTION_CODE) {
+        else if (currentSection == SECTION_CODE)
+        {
             parseCodeLine(result, withoutComment, lineNumber, rawLine);
         }
-        else {
+        else
+        {
             addError(result, lineNumber, rawLine, "Istruzione fuori da una sezione valida", ERR_UNKNOWN_SECTION);
         }
     }
