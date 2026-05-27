@@ -7,6 +7,7 @@
 #include "app/Actions.h"
 #include "parser/Tokens.h"
 #include "parser/Parser.h"
+#include "docs/Documentation.h"
 
 void test_initAppState_defaults() {
     AppState state;
@@ -297,8 +298,44 @@ void test_parse_code_missingOperand() {
     assert(result.codeLines.empty());
 }
 
+void test_documentation_opcode() {
+    Documentation::OpcodeDoc doc;
+    assert(Documentation::lookupOpcode("MOV", doc) == true);
+    assert(doc.mnemonic == "MOV");
+    assert(doc.signature.empty() == false);
+    assert(doc.description.empty() == false);
+    assert(doc.resultHandling.empty() == false);
+    assert(Documentation::lookupOpcode("mov", doc) == true);
+    assert(Documentation::lookupOpcode("XYZ", doc) == false);
+}
+
+void test_documentation_register() {
+    std::string note;
+    assert(Documentation::lookupRegister("AX", note) == true);
+    assert(note.empty() == false);
+    assert(Documentation::lookupRegister("ax", note) == true);
+    assert(Documentation::lookupRegister("ZZ", note) == false);
+}
+
+void test_documentation_directive() {
+    std::string note;
+    assert(Documentation::lookupDirective(".DATA", note) == true);
+    assert(note.empty() == false);
+    assert(Documentation::lookupDirective("DB", note) == true);
+    assert(Documentation::lookupDirective(".foo", note) == false);
+}
+
+void test_documentation_allOpcodes_count() {
+    std::vector<std::string> all = Documentation::allOpcodeMnemonics();
+    assert(all.size() == 54);
+}
+
 int main() {
     test_initAppState_defaults();
+    test_documentation_opcode();
+    test_documentation_register();
+    test_documentation_directive();
+    test_documentation_allOpcodes_count();
     test_parse_sections_and_stack();
     test_parse_unknownSection();
     test_parse_codeOutsideSection();
