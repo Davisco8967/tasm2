@@ -21,6 +21,9 @@ void MenuBar::render(AppState& state) {
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Aiuto")) {
+            if (ImGui::MenuItem("Guida e documentazione")) {
+                state.showHelpWindow = true;
+            }
             ImGui::EndMenu();
         }
         ImGui::EndMainMenuBar();
