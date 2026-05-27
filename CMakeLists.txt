@@ -7,6 +7,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/imgui
+    ${CMAKE_CURRENT_SOURCE_DIR}/external/ImGuiColorTextEdit
     ${CMAKE_CURRENT_SOURCE_DIR}/external/glfw/include
 )
 
@@ -19,7 +21,7 @@ file(GLOB_RECURSE APP_SOURCES
     "src/*.cpp"
 )
 
-add_executable(TASM2_IDE ${APP_SOURCES} ${IMGUI_SOURCES})
+add_executable(TASM2_IDE ${APP_SOURCES} ${IMGUI_SOURCES} external/ImGuiColorTextEdit/TextEditor.cpp)
 
 target_link_libraries(TASM2_IDE
     ${CMAKE_CURRENT_SOURCE_DIR}/external/glfw/lib/libglfw3.a
