@@ -18,6 +18,28 @@ void MenuBar::render(AppState& state) {
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Impostazioni")) {
+            ImGui::TextUnformatted("Codifica valori");
+            int encoding = (int)state.encoding;
+            ImGui::RadioButton("Esadecimale", &encoding, ENC_HEX);
+            ImGui::RadioButton("Decimale", &encoding, ENC_DEC);
+            ImGui::RadioButton("Binario", &encoding, ENC_BIN);
+            ImGui::RadioButton("Testo", &encoding, ENC_TEXT);
+            state.encoding = (ValueEncoding)encoding;
+
+            ImGui::Separator();
+            ImGui::TextUnformatted("Velocita (istruzioni/sec)");
+            float step = 1.0f;
+            if (state.autoPlaySpeed < 1.0f) {
+                step = 0.1f;
+            }
+            ImGui::SetNextItemWidth(160.0f);
+            ImGui::InputFloat("##autoPlaySpeed", &state.autoPlaySpeed, step, step, "%.1f");
+            if (state.autoPlaySpeed < 0.1f) {
+                state.autoPlaySpeed = 0.1f;
+            }
+            if (state.autoPlaySpeed > 20.0f) {
+                state.autoPlaySpeed = 20.0f;
+            }
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Aiuto")) {
