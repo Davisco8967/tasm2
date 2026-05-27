@@ -112,6 +112,12 @@ void IdeScreen::render(AppState& state) {
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sidebarAvailWidth - buttonSize.x);
     if (ImGui::Button("ESEGUI", buttonSize)) {
         state.content = codeEditor.GetText();
+        ParseResult runResult = Parser::parseSource(state.content);
+        state.stackLines = runResult.stackLines;
+        state.dataLines = runResult.dataLines;
+        state.codeLines = runResult.codeLines;
+        state.parseErrors = runResult.errors;
+        state.executorNeedsInit = true;
         state.currentScreen = SCREEN_EXECUTOR;
     }
     ImGui::EndChild();
