@@ -1026,6 +1026,55 @@ void test_executor_int_waiting_for_input() {
     assert(state.halted == false);
 }
 
+void test_executor_history_growth_and_stepback() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 1\nMOV AX, 2\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    assert(ctx.history.size() == 1);
+    assert(Executor::current(ctx).ax == 0);
+    Executor::step(ctx);
+    assert(ctx.history.size() == 2);
+    assert(Executor::current(ctx).ax == 1);
+    Executor::step(ctx);
+    assert(ctx.history.size() == 3);
+    assert(Executor::current(ctx).ax == 2);
+    bool back = Executor::stepBack(ctx);
+    assert(back == true);
+    assert(ctx.history.size() == 2);
+    assert(Executor::current(ctx).ax == 1);
+}
+
+void test_executor_reset_restores_initial() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 5\nMOV BX, 6\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    Executor::step(ctx);
+    Executor::step(ctx);
+    Executor::reset(ctx);
+    assert(ctx.history.size() == 1);
+    const MachineState& state = Executor::current(ctx);
+    assert(state.ax == 0);
+    assert(state.bx == 0);
+    assert(Executor::stepBack(ctx) == false);
+}
+
+void test_executor_stepback_restores_memory() {
+    ParseResult result = Parser::parseSource(
+        ".data\n"
+        "num DW 0\n"
+        ".code\n"
+        "MOV AX, 42\n"
+        "MOV num, AX\n"
+        "HLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    Executor::step(ctx);
+    Executor::step(ctx);
+    assert(Memory::readVarWord(Executor::current(ctx), "num") == 42);
+    Executor::stepBack(ctx);
+    assert(Memory::readVarWord(Executor::current(ctx), "num") == 0);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
@@ -1085,6 +1134,9 @@ int main() {
     test_executor_int_read_char();
     test_executor_int_terminate();
     test_executor_int_waiting_for_input();
+    test_executor_history_growth_and_stepback();
+    test_executor_reset_restores_initial();
+    test_executor_stepback_restores_memory();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();
