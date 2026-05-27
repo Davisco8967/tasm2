@@ -1,0 +1,239 @@
+#include "executor/Executor.h"
+#include "executor/Registers.h"
+#include "executor/Memory.h"
+#include "executor/Operands.h"
+#include "executor/Flags.h"
+#include "parser/Tokens.h"
+
+namespace {
+    int firstExecutable(const std::vector<CodeSegment>& code, int from) {
+        int index = from;
+        while (index < (int)code.size()) {
+            if (code[index].isComment == false && code[index].opcode != OP_NONE) {
+                return index;
+            }
+            index = index + 1;
+        }
+        return (int)code.size();
+    }
+
+    void appendValueBytes(std::vector<uint8_t>& bytes, const std::string& value, DataType type) {
+        std::string trimmed = Tokens::trim(value);
+        if (trimmed.size() >= 2 && (trimmed[0] == '"' || trimmed[0] == '\'')) {
+            char quote = trimmed[0];
+            for (size_t index = 1; index < trimmed.size(); index = index + 1) {
+                if (trimmed[index] == quote) {
+                    break;
+                }
+                bytes.push_back((uint8_t)trimmed[index]);
+            }
+            return;
+        }
+        if (trimmed == "?") {
+            int count = 1;
+            if (type == TYPE_DW) {
+                count = 2;
+            }
+            if (type == TYPE_DD) {
+                count = 4;
+            }
+            for (int index = 0; index < count; index = index + 1) {
+                bytes.push_back(0);
+            }
+            return;
+        }
+        int numberValue = 0;
+        Operands::parseNumber(trimmed, numberValue);
+        bytes.push_back((uint8_t)(numberValue & 0xFF));
+        if (type == TYPE_DW || type == TYPE_DD) {
+            bytes.push_back((uint8_t)((numberValue >> 8) & 0xFF));
+        }
+        if (type == TYPE_DD) {
+            bytes.push_back((uint8_t)((numberValue >> 16) & 0xFF));
+            bytes.push_back((uint8_t)((numberValue >> 24) & 0xFF));
+        }
+    }
+
+    Variable buildVariable(const DataSegment& data, int offset) {
+        Variable var;
+        var.name = data.name;
+        var.offset = offset;
+        var.type = data.type;
+        if (data.isDup) {
+            for (int index = 0; index < data.dupCount; index = index + 1) {
+                appendValueBytes(var.bytes, data.dupValue, data.type);
+            }
+        }
+        else if (data.isArray) {
+            for (size_t index = 0; index < data.elements.size(); index = index + 1) {
+                appendValueBytes(var.bytes, data.elements[index], data.type);
+            }
+        }
+        else {
+            appendValueBytes(var.bytes, data.initValue, data.type);
+        }
+        return var;
+    }
+
+    void initMachineState(MachineState& state, const ParseResult& parseResult) {
+        state.ax = 0;
+        state.bx = 0;
+        state.cx = 0;
+        state.dx = 0;
+        state.si = 0;
+        state.di = 0;
+        state.bp = 0;
+        state.ip = 0;
+        state.carryFlag = false;
+        state.zeroFlag = false;
+        state.signFlag = false;
+        state.overflowFlag = false;
+        state.parityFlag = false;
+        state.auxiliaryFlag = false;
+        state.trapFlag = false;
+        state.interruptFlag = false;
+        state.directionFlag = false;
+        state.variables.clear();
+        int offset = 0;
+        for (size_t index = 0; index < parseResult.dataLines.size(); index = index + 1) {
+            Variable var = buildVariable(parseResult.dataLines[index], offset);
+            offset = offset + (int)var.bytes.size();
+            state.variables.push_back(var);
+        }
+        int stackSize = 256;
+        if (parseResult.stackLines.empty() == false) {
+            if (parseResult.stackLines[0].size > 0) {
+                stackSize = parseResult.stackLines[0].size;
+            }
+        }
+        state.stack.assign(stackSize, 0);
+        state.sp = (uint16_t)stackSize;
+        state.outputBuffer = "";
+        state.inputBuffer = "";
+        state.inputPosition = 0;
+        state.waitingForInput = false;
+        state.halted = false;
+        state.currentInstruction = firstExecutable(parseResult.codeLines, 0);
+        state.ip = (uint16_t)state.currentInstruction;
+    }
+
+    bool operandIsByte(const MachineState& state, const std::string& operand, OperandType type) {
+        if (type == OPERAND_REGISTER) {
+            return Registers::is8BitRegister(operand);
+        }
+        if (type == OPERAND_MEMORY) {
+            int index = 0;
+            if (Memory::findVariable(state, operand, index)) {
+                return state.variables[index].type == TYPE_DB;
+            }
+        }
+        return false;
+    }
+
+    bool executeDataMove(MachineState& state, const CodeSegment& line) {
+        return false;
+    }
+
+    bool executeArithmetic(MachineState& state, const CodeSegment& line) {
+        return false;
+    }
+
+    bool executeLogic(MachineState& state, const CodeSegment& line) {
+        return false;
+    }
+
+    bool executeShift(MachineState& state, const CodeSegment& line) {
+        return false;
+    }
+
+    bool executeControlFlow(ExecutionContext& ctx, MachineState& state, const CodeSegment& line, int fallthrough) {
+        return false;
+    }
+
+    bool executeInterrupt(MachineState& state, const CodeSegment& line) {
+        return false;
+    }
+
+    void executeInstruction(ExecutionContext& ctx, MachineState& state, const CodeSegment& line, int fallthrough) {
+        state.currentInstruction = fallthrough;
+        if (executeDataMove(state, line)) {
+            return;
+        }
+        if (executeArithmetic(state, line)) {
+            return;
+        }
+        if (executeLogic(state, line)) {
+            return;
+        }
+        if (executeShift(state, line)) {
+            return;
+        }
+        if (executeControlFlow(ctx, state, line, fallthrough)) {
+            return;
+        }
+        if (executeInterrupt(state, line)) {
+            return;
+        }
+    }
+}
+
+void Executor::init(ExecutionContext& ctx, const ParseResult& parseResult) {
+    ctx.code = parseResult.codeLines;
+    ctx.labels.clear();
+    for (size_t index = 0; index < ctx.code.size(); index = index + 1) {
+        if (ctx.code[index].isLabel) {
+            ctx.labels[Tokens::toUpper(ctx.code[index].labelName)] = (int)index;
+        }
+    }
+    MachineState state;
+    initMachineState(state, parseResult);
+    ctx.history.clear();
+    ctx.history.push_back(state);
+}
+
+bool Executor::step(ExecutionContext& ctx) {
+    if (ctx.history.back().halted) {
+        return false;
+    }
+    MachineState state = ctx.history.back();
+    state.waitingForInput = false;
+    if (state.currentInstruction >= (int)ctx.code.size()) {
+        state.halted = true;
+        ctx.history.push_back(state);
+        return false;
+    }
+    CodeSegment line = ctx.code[state.currentInstruction];
+    int fallthrough = firstExecutable(ctx.code, state.currentInstruction + 1);
+    executeInstruction(ctx, state, line, fallthrough);
+    if (state.waitingForInput) {
+        ctx.history.back().waitingForInput = true;
+        return false;
+    }
+    state.ip = (uint16_t)state.currentInstruction;
+    ctx.history.push_back(state);
+    if (state.halted) {
+        return false;
+    }
+    return true;
+}
+
+bool Executor::stepBack(ExecutionContext& ctx) {
+    if (ctx.history.size() <= 1) {
+        return false;
+    }
+    ctx.history.pop_back();
+    return true;
+}
+
+void Executor::reset(ExecutionContext& ctx) {
+    if (ctx.history.empty()) {
+        return;
+    }
+    MachineState first = ctx.history[0];
+    ctx.history.clear();
+    ctx.history.push_back(first);
+}
+
+const MachineState& Executor::current(const ExecutionContext& ctx) {
+    return ctx.history.back();
+}

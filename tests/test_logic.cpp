@@ -14,6 +14,7 @@
 #include "executor/Memory.h"
 #include "executor/Operands.h"
 #include "executor/Flags.h"
+#include "executor/Executor.h"
 
 void test_initAppState_defaults() {
     AppState state;
@@ -591,6 +592,59 @@ void test_operands_read_write_memory() {
     assert(Operands::readOperand(state, "num", OPERAND_MEMORY) == 0x0102);
 }
 
+void test_executor_init_loads_variables() {
+    ParseResult result = Parser::parseSource(
+        ".data\n"
+        "num DB 5\n"
+        "word1 DW 0ABCDh\n"
+        ".code\n"
+        "HLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    assert(ctx.history.size() == 1);
+    const MachineState& state = Executor::current(ctx);
+    assert(state.variables.size() == 2);
+    assert(state.variables[0].name == "num");
+    assert(state.variables[0].offset == 0);
+    assert(state.variables[0].bytes.size() == 1);
+    assert(state.variables[0].bytes[0] == 5);
+    assert(state.variables[1].name == "word1");
+    assert(state.variables[1].offset == 1);
+    assert(state.variables[1].bytes.size() == 2);
+    assert(state.variables[1].bytes[0] == 0xCD);
+    assert(state.variables[1].bytes[1] == 0xAB);
+}
+
+void test_executor_init_state_defaults() {
+    ParseResult result = Parser::parseSource(".code\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    const MachineState& state = Executor::current(ctx);
+    assert(state.ax == 0);
+    assert(state.halted == false);
+    assert(state.sp == state.stack.size());
+    assert(state.currentInstruction == 0);
+}
+
+void test_executor_init_labels() {
+    ParseResult result = Parser::parseSource(
+        ".code\n"
+        "MOV AX, 1\n"
+        "done: HLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    assert(ctx.labels.find("DONE") != ctx.labels.end());
+    assert(ctx.labels["DONE"] == 1);
+}
+
+void test_executor_stepback_at_start() {
+    ParseResult result = Parser::parseSource(".code\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    assert(Executor::stepBack(ctx) == false);
+    assert(ctx.history.size() == 1);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
@@ -614,6 +668,10 @@ int main() {
     test_operands_read_immediate();
     test_operands_write_register();
     test_operands_read_write_memory();
+    test_executor_init_loads_variables();
+    test_executor_init_state_defaults();
+    test_executor_init_labels();
+    test_executor_stepback_at_start();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();

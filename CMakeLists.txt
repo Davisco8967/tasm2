@@ -44,5 +44,6 @@ add_executable(tasm2_tests
     src/executor/Memory.cpp
     src/executor/Operands.cpp
     src/executor/Flags.cpp
+    src/executor/Executor.cpp
 )
 target_link_libraries(tasm2_tests comdlg32)
