@@ -2,8 +2,9 @@
 #include "app/Actions.h"
 #include <imgui/imgui.h>
 
-void WelcomeScreen::render(AppState& state) {
-    ImGuiViewport* viewport = ImGui::GetMainViewport();
+void WelcomeScreen::render(AppState &state)
+{
+    ImGuiViewport *viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus;
@@ -15,13 +16,15 @@ void WelcomeScreen::render(AppState& state) {
 
     ImGui::Dummy(ImVec2(0.0f, 120.0f));
     ImGui::SetCursorPosX(buttonX);
-    if (ImGui::Button("Crea nuovo file", buttonSize)) {
+    if (ImGui::Button("Crea nuovo file", buttonSize))
+    {
         Actions::requestNew(state);
     }
 
     ImGui::Dummy(ImVec2(0.0f, 30.0f));
     ImGui::SetCursorPosX(buttonX);
-    if (ImGui::Button("Apri file", buttonSize)) {
+    if (ImGui::Button("Apri file", buttonSize))
+    {
         Actions::requestOpen(state);
     }
 

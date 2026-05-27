@@ -1,6 +1,7 @@
 #include "app/AppState.h"
 
-void initAppState(AppState& state) {
+void initAppState(AppState &state)
+{
     state.currentScreen = SCREEN_WELCOME;
     state.filePath = "";
     state.content = "";

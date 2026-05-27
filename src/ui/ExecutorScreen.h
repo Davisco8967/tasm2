@@ -3,8 +3,9 @@
 
 #include "app/AppState.h"
 
-namespace ExecutorScreen {
-    void render(AppState& state);
+namespace ExecutorScreen
+{
+    void render(AppState &state);
 }
 
 #endif

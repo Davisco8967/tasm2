@@ -3,21 +3,28 @@
 #include "filesystem/FileManager.h"
 #include <imgui/imgui.h>
 
-void MenuBar::render(AppState& state) {
-    if (ImGui::BeginMainMenuBar()) {
-        if (ImGui::BeginMenu("File")) {
-            if (ImGui::MenuItem("Nuovo file", "Ctrl+N")) {
+void MenuBar::render(AppState &state)
+{
+    if (ImGui::BeginMainMenuBar())
+    {
+        if (ImGui::BeginMenu("File"))
+        {
+            if (ImGui::MenuItem("Nuovo file", "Ctrl+N"))
+            {
                 Actions::requestNew(state);
             }
-            if (ImGui::MenuItem("Apri file", "Ctrl+O")) {
+            if (ImGui::MenuItem("Apri file", "Ctrl+O"))
+            {
                 Actions::requestOpen(state);
             }
-            if (ImGui::MenuItem("Salva file", "Ctrl+S")) {
+            if (ImGui::MenuItem("Salva file", "Ctrl+S"))
+            {
                 FileManager::saveFile(state);
             }
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("Impostazioni")) {
+        if (ImGui::BeginMenu("Impostazioni"))
+        {
             ImGui::TextUnformatted("Codifica valori");
             int encoding = (int)state.encoding;
             ImGui::RadioButton("Esadecimale", &encoding, ENC_HEX);
@@ -29,21 +36,26 @@ void MenuBar::render(AppState& state) {
             ImGui::Separator();
             ImGui::TextUnformatted("Velocita (istruzioni/sec)");
             float step = 1.0f;
-            if (state.autoPlaySpeed < 1.0f) {
+            if (state.autoPlaySpeed < 1.0f)
+            {
                 step = 0.1f;
             }
             ImGui::SetNextItemWidth(160.0f);
             ImGui::InputFloat("##autoPlaySpeed", &state.autoPlaySpeed, step, step, "%.1f");
-            if (state.autoPlaySpeed < 0.1f) {
+            if (state.autoPlaySpeed < 0.1f)
+            {
                 state.autoPlaySpeed = 0.1f;
             }
-            if (state.autoPlaySpeed > 20.0f) {
+            if (state.autoPlaySpeed > 20.0f)
+            {
                 state.autoPlaySpeed = 20.0f;
             }
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("Aiuto")) {
-            if (ImGui::MenuItem("Guida e documentazione")) {
+        if (ImGui::BeginMenu("Aiuto"))
+        {
+            if (ImGui::MenuItem("Guida e documentazione"))
+            {
                 state.showHelpWindow = true;
             }
             ImGui::EndMenu();

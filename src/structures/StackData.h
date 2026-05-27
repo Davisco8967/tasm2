@@ -3,7 +3,8 @@
 
 #include <string>
 
-struct StackData {
+struct StackData
+{
     std::string directive;
     int size;
     bool hasStart;

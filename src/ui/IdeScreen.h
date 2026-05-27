@@ -3,8 +3,9 @@
 
 #include "app/AppState.h"
 
-namespace IdeScreen {
-    void render(AppState& state);
+namespace IdeScreen
+{
+    void render(AppState &state);
 }
 
 #endif

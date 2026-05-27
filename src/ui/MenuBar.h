@@ -3,8 +3,9 @@
 
 #include "app/AppState.h"
 
-namespace MenuBar {
-    void render(AppState& state);
+namespace MenuBar
+{
+    void render(AppState &state);
 }
 
 #endif

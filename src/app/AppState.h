@@ -10,20 +10,23 @@
 #include "ui/ValueFormat.h"
 #include "executor/Executor.h"
 
-enum AppScreen {
+enum AppScreen
+{
     SCREEN_WELCOME,
     SCREEN_IDE,
     SCREEN_EXECUTOR
 };
 
-enum PendingAction {
+enum PendingAction
+{
     ACTION_NONE,
     ACTION_NEW,
     ACTION_OPEN,
     ACTION_QUIT
 };
 
-struct AppState {
+struct AppState
+{
     AppScreen currentScreen;
     std::string filePath;
     std::string content;
@@ -46,6 +49,6 @@ struct AppState {
     bool executorNeedsInit;
 };
 
-void initAppState(AppState& state);
+void initAppState(AppState &state);
 
 #endif

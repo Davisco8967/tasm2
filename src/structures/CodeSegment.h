@@ -3,7 +3,8 @@
 
 #include <string>
 
-enum OperandType {
+enum OperandType
+{
     OPERAND_NONE,
     OPERAND_MEMORY,
     OPERAND_REGISTER,
@@ -11,7 +12,8 @@ enum OperandType {
     OPERAND_INDEXED
 };
 
-enum OpCode {
+enum OpCode
+{
     OP_MOV,
     OP_XCHG,
     OP_PUSH,
@@ -69,7 +71,8 @@ enum OpCode {
     OP_NONE
 };
 
-struct CodeSegment {
+struct CodeSegment
+{
     OpCode opcode;
     std::string operand1;
     std::string operand2;

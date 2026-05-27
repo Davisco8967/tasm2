@@ -4,8 +4,9 @@
 #include <string>
 #include "parser/ParseResult.h"
 
-namespace Parser {
-    ParseResult parseSource(const std::string& source);
+namespace Parser
+{
+    ParseResult parseSource(const std::string &source);
 }
 
 #endif

@@ -3,8 +3,9 @@
 
 #include "app/AppState.h"
 
-namespace SaveDialog {
-    void render(AppState& state);
+namespace SaveDialog
+{
+    void render(AppState &state);
 }
 
 #endif

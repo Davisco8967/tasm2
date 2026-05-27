@@ -4,18 +4,21 @@
 #include <string>
 #include <vector>
 
-enum DataType {
+enum DataType
+{
     TYPE_DB,
     TYPE_DW,
     TYPE_DD
 };
 
-enum ValueKind {
+enum ValueKind
+{
     VALUE_STRING,
     VALUE_NUMBER
 };
 
-struct DataSegment {
+struct DataSegment
+{
     std::string name;
     DataType type;
     std::string initValue;

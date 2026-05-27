@@ -3,8 +3,9 @@
 
 #include "app/AppState.h"
 
-namespace Shortcuts {
-    void handle(AppState& state);
+namespace Shortcuts
+{
+    void handle(AppState &state);
 }
 
 #endif

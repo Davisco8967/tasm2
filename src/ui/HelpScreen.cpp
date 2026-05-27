@@ -4,8 +4,10 @@
 #include <vector>
 #include <string>
 
-void HelpScreen::render(AppState& state) {
-    if (state.showHelpWindow == false) {
+void HelpScreen::render(AppState &state)
+{
+    if (state.showHelpWindow == false)
+    {
         return;
     }
 
@@ -21,12 +23,15 @@ void HelpScreen::render(AppState& state) {
     ImGui::TextWrapped("File: dal menu File puoi creare, aprire e salvare i file. Scorciatoie: Ctrl+N nuovo, Ctrl+O apri, Ctrl+S salva.");
     ImGui::Separator();
 
-    if (ImGui::CollapsingHeader("Riferimento istruzioni")) {
+    if (ImGui::CollapsingHeader("Riferimento istruzioni"))
+    {
         std::vector<std::string> mnemonics = Documentation::allOpcodeMnemonics();
-        for (size_t index = 0; index < mnemonics.size(); index = index + 1) {
+        for (size_t index = 0; index < mnemonics.size(); index = index + 1)
+        {
             Documentation::OpcodeDoc doc;
             bool found = Documentation::lookupOpcode(mnemonics[index], doc);
-            if (found) {
+            if (found)
+            {
                 ImGui::TextWrapped("%s  -  %s", doc.signature.c_str(), doc.description.c_str());
             }
         }
@@ -34,7 +39,8 @@ void HelpScreen::render(AppState& state) {
 
     ImGui::End();
 
-    if (open == false) {
+    if (open == false)
+    {
         state.showHelpWindow = false;
     }
 }

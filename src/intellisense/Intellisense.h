@@ -5,8 +5,10 @@
 #include <vector>
 #include "docs/Documentation.h"
 
-namespace Intellisense {
-    enum SuggestionKind {
+namespace Intellisense
+{
+    enum SuggestionKind
+    {
         SUGGESTION_NONE,
         SUGGESTION_OPCODE,
         SUGGESTION_OPCODE_LIST,
@@ -14,7 +16,8 @@ namespace Intellisense {
         SUGGESTION_DIRECTIVE
     };
 
-    struct Suggestion {
+    struct Suggestion
+    {
         SuggestionKind kind;
         std::string word;
         Documentation::OpcodeDoc opcodeDoc;
@@ -22,8 +25,8 @@ namespace Intellisense {
         std::string note;
     };
 
-    std::string wordAtColumn(const std::string& line, int column);
-    Suggestion lookup(const std::string& word);
+    std::string wordAtColumn(const std::string &line, int column);
+    Suggestion lookup(const std::string &word);
 }
 
 #endif

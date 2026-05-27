@@ -3,8 +3,9 @@
 
 #include "app/AppState.h"
 
-namespace HelpScreen {
-    void render(AppState& state);
+namespace HelpScreen
+{
+    void render(AppState &state);
 }
 
 #endif

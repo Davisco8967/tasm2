@@ -1,12 +1,14 @@
 #include "docs/Documentation.h"
 #include "parser/Tokens.h"
 
-namespace {
-    struct OpcodeEntry {
-        const char* mnemonic;
-        const char* signature;
-        const char* description;
-        const char* resultHandling;
+namespace
+{
+    struct OpcodeEntry
+    {
+        const char *mnemonic;
+        const char *signature;
+        const char *description;
+        const char *resultHandling;
     };
 
     const OpcodeEntry opcodeTable[] = {
@@ -63,12 +65,12 @@ namespace {
         {"RET", "RET", "Ritorna da una procedura.", "Ripristina l'indirizzo di ritorno dallo stack."},
         {"INT", "INT num", "Genera un'interruzione software numero num.", "Esegue il servizio associato (es. INT 21h)."},
         {"NOP", "NOP", "Nessuna operazione.", "Non produce effetti; consuma un ciclo."},
-        {"HLT", "HLT", "Arresta il processore.", "Ferma l'esecuzione del programma."}
-    };
+        {"HLT", "HLT", "Arresta il processore.", "Ferma l'esecuzione del programma."}};
 
-    struct NoteEntry {
-        const char* name;
-        const char* note;
+    struct NoteEntry
+    {
+        const char *name;
+        const char *note;
     };
 
     const NoteEntry registerTable[] = {
@@ -92,8 +94,7 @@ namespace {
         {"DS", "Registro di segmento dei dati."},
         {"ES", "Registro di segmento extra."},
         {"SS", "Registro di segmento dello stack."},
-        {"IP", "Instruction pointer: offset della prossima istruzione."}
-    };
+        {"IP", "Instruction pointer: offset della prossima istruzione."}};
 
     const NoteEntry directiveTable[] = {
         {".DATA", "Inizio del segmento dati: qui si dichiarano variabili e costanti."},
@@ -101,15 +102,17 @@ namespace {
         {".STACK", "Definisce la dimensione dello stack, es. .stack 100h."},
         {"DB", "Define Byte: dichiara dati da 8 bit."},
         {"DW", "Define Word: dichiara dati da 16 bit."},
-        {"DUP", "Duplica un valore: es. 10 DUP(0) crea 10 elementi pari a 0."}
-    };
+        {"DUP", "Duplica un valore: es. 10 DUP(0) crea 10 elementi pari a 0."}};
 }
 
-bool Documentation::lookupOpcode(const std::string& mnemonic, OpcodeDoc& out) {
+bool Documentation::lookupOpcode(const std::string &mnemonic, OpcodeDoc &out)
+{
     std::string upper = Tokens::toUpper(mnemonic);
     int count = (int)(sizeof(opcodeTable) / sizeof(opcodeTable[0]));
-    for (int index = 0; index < count; index = index + 1) {
-        if (upper == opcodeTable[index].mnemonic) {
+    for (int index = 0; index < count; index = index + 1)
+    {
+        if (upper == opcodeTable[index].mnemonic)
+        {
             out.mnemonic = opcodeTable[index].mnemonic;
             out.signature = opcodeTable[index].signature;
             out.description = opcodeTable[index].description;
@@ -120,11 +123,14 @@ bool Documentation::lookupOpcode(const std::string& mnemonic, OpcodeDoc& out) {
     return false;
 }
 
-bool Documentation::lookupRegister(const std::string& name, std::string& out) {
+bool Documentation::lookupRegister(const std::string &name, std::string &out)
+{
     std::string upper = Tokens::toUpper(name);
     int count = (int)(sizeof(registerTable) / sizeof(registerTable[0]));
-    for (int index = 0; index < count; index = index + 1) {
-        if (upper == registerTable[index].name) {
+    for (int index = 0; index < count; index = index + 1)
+    {
+        if (upper == registerTable[index].name)
+        {
             out = registerTable[index].note;
             return true;
         }
@@ -132,11 +138,14 @@ bool Documentation::lookupRegister(const std::string& name, std::string& out) {
     return false;
 }
 
-bool Documentation::lookupDirective(const std::string& name, std::string& out) {
+bool Documentation::lookupDirective(const std::string &name, std::string &out)
+{
     std::string upper = Tokens::toUpper(name);
     int count = (int)(sizeof(directiveTable) / sizeof(directiveTable[0]));
-    for (int index = 0; index < count; index = index + 1) {
-        if (upper == directiveTable[index].name) {
+    for (int index = 0; index < count; index = index + 1)
+    {
+        if (upper == directiveTable[index].name)
+        {
             out = directiveTable[index].note;
             return true;
         }
@@ -144,10 +153,12 @@ bool Documentation::lookupDirective(const std::string& name, std::string& out) {
     return false;
 }
 
-std::vector<std::string> Documentation::allOpcodeMnemonics() {
+std::vector<std::string> Documentation::allOpcodeMnemonics()
+{
     std::vector<std::string> result;
     int count = (int)(sizeof(opcodeTable) / sizeof(opcodeTable[0]));
-    for (int index = 0; index < count; index = index + 1) {
+    for (int index = 0; index < count; index = index + 1)
+    {
         result.push_back(opcodeTable[index].mnemonic);
     }
     return result;

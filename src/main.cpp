@@ -13,15 +13,18 @@
 #include <ui/SaveDialog.h>
 #include <ui/Shortcuts.h>
 
-int main() {
-    if (!glfwInit()) {
+int main()
+{
+    if (!glfwInit())
+    {
         return 1;
     }
 
     glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
 
-    GLFWwindow* window = glfwCreateWindow(1280, 720, "TASM2 IDE", nullptr, nullptr);
-    if (window == nullptr) {
+    GLFWwindow *window = glfwCreateWindow(1280, 720, "TASM2 IDE", nullptr, nullptr);
+    if (window == nullptr)
+    {
         glfwTerminate();
         return 1;
     }
@@ -37,10 +40,12 @@ int main() {
     initAppState(state);
 
     bool keepRunning = true;
-    while (keepRunning) {
+    while (keepRunning)
+    {
         glfwPollEvents();
 
-        if (glfwWindowShouldClose(window)) {
+        if (glfwWindowShouldClose(window))
+        {
             glfwSetWindowShouldClose(window, GLFW_FALSE);
             Actions::requestQuit(state);
         }
@@ -51,13 +56,16 @@ int main() {
 
         MenuBar::render(state);
 
-        if (state.currentScreen == SCREEN_WELCOME) {
+        if (state.currentScreen == SCREEN_WELCOME)
+        {
             WelcomeScreen::render(state);
         }
-        else if (state.currentScreen == SCREEN_IDE) {
+        else if (state.currentScreen == SCREEN_IDE)
+        {
             IdeScreen::render(state);
         }
-        else {
+        else
+        {
             ExecutorScreen::render(state);
         }
 
@@ -66,7 +74,8 @@ int main() {
         Shortcuts::handle(state);
         SaveDialog::render(state);
 
-        if (state.pendingAction != ACTION_NONE && state.showSaveDialog == false) {
+        if (state.pendingAction != ACTION_NONE && state.showSaveDialog == false)
+        {
             Actions::executePending(state);
         }
 
@@ -80,7 +89,8 @@ int main() {
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         glfwSwapBuffers(window);
 
-        if (state.confirmedQuit) {
+        if (state.confirmedQuit)
+        {
             keepRunning = false;
         }
     }
