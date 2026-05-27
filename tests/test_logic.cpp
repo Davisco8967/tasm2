@@ -8,6 +8,7 @@
 #include "parser/Tokens.h"
 #include "parser/Parser.h"
 #include "docs/Documentation.h"
+#include "intellisense/Intellisense.h"
 
 void test_initAppState_defaults() {
     AppState state;
@@ -330,12 +331,74 @@ void test_documentation_allOpcodes_count() {
     assert(all.size() == 54);
 }
 
+void test_intellisense_wordAtColumn() {
+    assert(Intellisense::wordAtColumn("MOV AX, BX", 0) == "MOV");
+    assert(Intellisense::wordAtColumn("MOV AX, BX", 2) == "MOV");
+    assert(Intellisense::wordAtColumn("MOV AX, BX", 3) == "MOV");
+    assert(Intellisense::wordAtColumn("MOV AX, BX", 4) == "AX");
+    assert(Intellisense::wordAtColumn("MOV AX, BX", 6) == "AX");
+    assert(Intellisense::wordAtColumn("", 0) == "");
+    assert(Intellisense::wordAtColumn("MOV  AX", 3) == "MOV");
+    assert(Intellisense::wordAtColumn(".data", 5) == ".data");
+}
+
+void test_intellisense_lookup_opcode() {
+    Intellisense::Suggestion s = Intellisense::lookup("ADD");
+    assert(s.kind == Intellisense::SUGGESTION_OPCODE);
+    assert(s.opcodeDoc.mnemonic == "ADD");
+}
+
+void test_intellisense_lookup_prefix() {
+    Intellisense::Suggestion s = Intellisense::lookup("AD");
+    assert(s.kind == Intellisense::SUGGESTION_OPCODE_LIST);
+    bool hasAdd = false;
+    bool hasAdc = false;
+    for (size_t index = 0; index < s.matches.size(); index = index + 1) {
+        if (s.matches[index] == "ADD") {
+            hasAdd = true;
+        }
+        if (s.matches[index] == "ADC") {
+            hasAdc = true;
+        }
+    }
+    assert(hasAdd == true);
+    assert(hasAdc == true);
+}
+
+void test_intellisense_lookup_register() {
+    Intellisense::Suggestion s = Intellisense::lookup("AX");
+    assert(s.kind == Intellisense::SUGGESTION_REGISTER);
+    assert(s.note.empty() == false);
+}
+
+void test_intellisense_lookup_directive() {
+    Intellisense::Suggestion s = Intellisense::lookup(".data");
+    assert(s.kind == Intellisense::SUGGESTION_DIRECTIVE);
+}
+
+void test_intellisense_lookup_unknown() {
+    Intellisense::Suggestion s = Intellisense::lookup("zzz");
+    assert(s.kind == Intellisense::SUGGESTION_NONE);
+}
+
+void test_intellisense_lookup_empty() {
+    Intellisense::Suggestion s = Intellisense::lookup("");
+    assert(s.kind == Intellisense::SUGGESTION_NONE);
+}
+
 int main() {
     test_initAppState_defaults();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();
     test_documentation_allOpcodes_count();
+    test_intellisense_wordAtColumn();
+    test_intellisense_lookup_opcode();
+    test_intellisense_lookup_prefix();
+    test_intellisense_lookup_register();
+    test_intellisense_lookup_directive();
+    test_intellisense_lookup_unknown();
+    test_intellisense_lookup_empty();
     test_parse_sections_and_stack();
     test_parse_unknownSection();
     test_parse_codeOutsideSection();
