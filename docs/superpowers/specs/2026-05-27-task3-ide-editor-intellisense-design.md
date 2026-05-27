@@ -37,13 +37,20 @@ mantiene il proprio stile e i propri commenti.
 
 ## 2. Sorgente di verità del testo
 
-- `TextEditor editor;` diventa membro di `AppState`. Mentre si è nell'IDE l'editor
-  è la fonte di verità del testo.
-- `FileManager::openFile` imposta `state.editor.SetText(content)`.
-- `FileManager::saveFile` legge `state.editor.GetText()`.
-- Tradeoff accettato: `AppState.h` includerà l'header della libreria (più pesante
-  perché incluso in molti file). L'alternativa (editor locale a `IdeScreen`)
-  complicherebbe i flussi open/save, quindi si sceglie il membro in `AppState`.
+Vincolo: `tests/test_logic.cpp` include `app/AppState.h` e compila nel target
+`tasm2_tests`, che deve restare privo di GUI. Quindi `AppState` NON può contenere
+un membro `TextEditor` (trascinerebbe imgui nel target test).
+
+- L'istanza `TextEditor editor;` vive come `static` a livello di file in
+  `IdeScreen.cpp` (compilato solo nel target `TASM2_IDE`). Mentre si è nell'IDE
+  l'editor è la fonte di verità del testo.
+- Ogni frame `IdeScreen` ricopia `editor.GetText()` in `state.content`, così
+  `FileManager::saveFile` resta invariato (continua a salvare `state.content`).
+- `FileManager::newFile`/`openFile` impostano `state.content` (come ora) e alzano
+  un flag `state.editorNeedsReload = true`. All'inizio del frame successivo
+  `IdeScreen` esegue `editor.SetText(state.content)` e azzera il flag.
+- `AppState` riceve solo campi di tipo semplice (flag e `parseErrors`), nessun
+  riferimento a tipi della GUI.
 
 ## 3. Parsing in tempo reale e segnalazione errori
 
@@ -144,13 +151,17 @@ enum AppScreen { SCREEN_WELCOME, SCREEN_IDE, SCREEN_EXECUTOR };
 
 struct AppState {
     // campi esistenti...
-    TextEditor editor;
     std::vector<ParseError> parseErrors;
     bool showHelpWindow;
+    bool editorNeedsReload;
+    bool editorNeedsParse;
 };
 ```
 
-`initAppState` inizializza `showHelpWindow = false` e azzera `parseErrors`.
+`AppState.h` include `parser/ParseResult.h` per `ParseError`. Nessun tipo GUI.
+`initAppState` inizializza `showHelpWindow = false`, `editorNeedsReload = false`,
+`editorNeedsParse = true` e azzera `parseErrors`. L'istanza `TextEditor` vive in
+`IdeScreen.cpp` (vedi §2), non in `AppState`.
 
 ## 10. Strategia di test (TDD)
 
