@@ -8,6 +8,8 @@
 #include "ui/MenuBar.h"
 #include "ui/WelcomeScreen.h"
 #include "ui/IdeScreen.h"
+#include "ui/SaveDialog.h"
+#include "ui/Shortcuts.h"
 
 int main() {
     if (!glfwInit()) {
@@ -36,6 +38,11 @@ int main() {
     while (keepRunning) {
         glfwPollEvents();
 
+        if (glfwWindowShouldClose(window)) {
+            glfwSetWindowShouldClose(window, GLFW_FALSE);
+            Actions::requestQuit(state);
+        }
+
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
@@ -48,6 +55,9 @@ int main() {
         else {
             IdeScreen::render(state);
         }
+
+        Shortcuts::handle(state);
+        SaveDialog::render(state);
 
         if (state.pendingAction != ACTION_NONE && state.showSaveDialog == false) {
             Actions::executePending(state);
@@ -63,7 +73,7 @@ int main() {
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         glfwSwapBuffers(window);
 
-        if (glfwWindowShouldClose(window)) {
+        if (state.confirmedQuit) {
             keepRunning = false;
         }
     }
