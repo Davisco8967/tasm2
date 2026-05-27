@@ -330,6 +330,40 @@ namespace {
     }
 
     bool executeLogic(MachineState& state, const CodeSegment& line) {
+        if (line.opcode == OP_AND || line.opcode == OP_OR || line.opcode == OP_XOR) {
+            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+            int a = Operands::readOperand(state, line.operand1, line.op1Type);
+            int b = Operands::readOperand(state, line.operand2, line.op2Type);
+            int result = 0;
+            if (line.opcode == OP_AND) {
+                result = a & b;
+            }
+            else if (line.opcode == OP_OR) {
+                result = a | b;
+            }
+            else {
+                result = a ^ b;
+            }
+            Flags::clearCarryOverflow(state);
+            Flags::updateZeroSignParity(state, result, isByte);
+            Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            return true;
+        }
+        if (line.opcode == OP_NOT) {
+            int a = Operands::readOperand(state, line.operand1, line.op1Type);
+            int result = ~a;
+            Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            return true;
+        }
+        if (line.opcode == OP_TEST) {
+            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+            int a = Operands::readOperand(state, line.operand1, line.op1Type);
+            int b = Operands::readOperand(state, line.operand2, line.op2Type);
+            int result = a & b;
+            Flags::clearCarryOverflow(state);
+            Flags::updateZeroSignParity(state, result, isByte);
+            return true;
+        }
         return false;
     }
 

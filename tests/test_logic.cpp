@@ -778,6 +778,46 @@ void test_executor_idiv_negative() {
     assert((int8_t)Registers::read8(state, "AL") == -4);
 }
 
+void test_executor_and() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 12\nAND AX, 10\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 8);
+    assert(state.carryFlag == false);
+    assert(state.overflowFlag == false);
+}
+
+void test_executor_or_xor() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 12\nOR AX, 1\nXOR AX, 13\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 0);
+    assert(state.zeroFlag == true);
+}
+
+void test_executor_not() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 0\nNOT AX\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 0xFFFF);
+}
+
+void test_executor_test_keeps_dest() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 8\nTEST AX, 8\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 8);
+    assert(state.zeroFlag == false);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
@@ -818,6 +858,10 @@ int main() {
     test_executor_mul_word();
     test_executor_div_byte();
     test_executor_idiv_negative();
+    test_executor_and();
+    test_executor_or_xor();
+    test_executor_not();
+    test_executor_test_keeps_dest();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();
