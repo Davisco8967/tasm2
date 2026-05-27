@@ -689,6 +689,57 @@ void test_executor_lea() {
     assert(Registers::read16(state, "BX") == 1);
 }
 
+void test_executor_add() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 5\nADD AX, 3\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 8);
+    assert(state.zeroFlag == false);
+    assert(state.carryFlag == false);
+}
+
+void test_executor_sub_to_zero() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 5\nSUB AX, 5\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 0);
+    assert(state.zeroFlag == true);
+}
+
+void test_executor_sub_below_zero() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 0\nSUB AX, 1\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 0xFFFF);
+    assert(state.carryFlag == true);
+    assert(state.signFlag == true);
+}
+
+void test_executor_inc_dec() {
+    ParseResult result = Parser::parseSource(".code\nMOV CX, 10\nINC CX\nDEC CX\nDEC CX\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "CX") == 9);
+}
+
+void test_executor_cmp_sets_flags_not_dest() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 7\nCMP AX, 7\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 7);
+    assert(state.zeroFlag == true);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
@@ -720,6 +771,11 @@ int main() {
     test_executor_xchg();
     test_executor_push_pop();
     test_executor_lea();
+    test_executor_add();
+    test_executor_sub_to_zero();
+    test_executor_sub_below_zero();
+    test_executor_inc_dec();
+    test_executor_cmp_sets_flags_not_dest();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();

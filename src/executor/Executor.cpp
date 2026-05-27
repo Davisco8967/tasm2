@@ -170,6 +170,68 @@ namespace {
     }
 
     bool executeArithmetic(MachineState& state, const CodeSegment& line) {
+        if (line.opcode == OP_ADD || line.opcode == OP_ADC) {
+            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+            int a = Operands::readOperand(state, line.operand1, line.op1Type);
+            int b = Operands::readOperand(state, line.operand2, line.op2Type);
+            int carryIn = 0;
+            if (line.opcode == OP_ADC && state.carryFlag) {
+                carryIn = 1;
+            }
+            int result = a + b + carryIn;
+            Flags::updateAddFlags(state, a, b + carryIn, result, isByte);
+            Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            return true;
+        }
+        if (line.opcode == OP_SUB || line.opcode == OP_SBB) {
+            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+            int a = Operands::readOperand(state, line.operand1, line.op1Type);
+            int b = Operands::readOperand(state, line.operand2, line.op2Type);
+            int borrow = 0;
+            if (line.opcode == OP_SBB && state.carryFlag) {
+                borrow = 1;
+            }
+            int result = a - b - borrow;
+            Flags::updateSubFlags(state, a, b + borrow, result, isByte);
+            Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            return true;
+        }
+        if (line.opcode == OP_CMP) {
+            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+            int a = Operands::readOperand(state, line.operand1, line.op1Type);
+            int b = Operands::readOperand(state, line.operand2, line.op2Type);
+            int result = a - b;
+            Flags::updateSubFlags(state, a, b, result, isByte);
+            return true;
+        }
+        if (line.opcode == OP_INC) {
+            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+            int a = Operands::readOperand(state, line.operand1, line.op1Type);
+            int result = a + 1;
+            bool savedCarry = state.carryFlag;
+            Flags::updateAddFlags(state, a, 1, result, isByte);
+            state.carryFlag = savedCarry;
+            Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            return true;
+        }
+        if (line.opcode == OP_DEC) {
+            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+            int a = Operands::readOperand(state, line.operand1, line.op1Type);
+            int result = a - 1;
+            bool savedCarry = state.carryFlag;
+            Flags::updateSubFlags(state, a, 1, result, isByte);
+            state.carryFlag = savedCarry;
+            Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            return true;
+        }
+        if (line.opcode == OP_NEG) {
+            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
+            int a = Operands::readOperand(state, line.operand1, line.op1Type);
+            int result = 0 - a;
+            Flags::updateSubFlags(state, 0, a, result, isByte);
+            Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            return true;
+        }
         return false;
     }
 
