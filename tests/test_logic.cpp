@@ -13,6 +13,7 @@
 #include "executor/Registers.h"
 #include "executor/Memory.h"
 #include "executor/Operands.h"
+#include "executor/Flags.h"
 
 void test_initAppState_defaults() {
     AppState state;
@@ -518,6 +519,44 @@ void test_operands_parse_invalid() {
     assert(Operands::parseNumber("", value) == false);
 }
 
+void test_flags_zero_sign() {
+    MachineState state;
+    Flags::updateZeroSignParity(state, 0, false);
+    assert(state.zeroFlag == true);
+    assert(state.signFlag == false);
+    Flags::updateZeroSignParity(state, 0x8000, false);
+    assert(state.zeroFlag == false);
+    assert(state.signFlag == true);
+}
+
+void test_flags_add_carry() {
+    MachineState state;
+    Flags::updateAddFlags(state, 0xFFFF, 0x0001, 0x10000, false);
+    assert(state.carryFlag == true);
+    assert(state.zeroFlag == true);
+    Flags::updateAddFlags(state, 1, 2, 3, false);
+    assert(state.carryFlag == false);
+}
+
+void test_flags_sub_borrow() {
+    MachineState state;
+    Flags::updateSubFlags(state, 0, 1, -1, false);
+    assert(state.carryFlag == true);
+    assert(state.signFlag == true);
+    Flags::updateSubFlags(state, 5, 5, 0, false);
+    assert(state.carryFlag == false);
+    assert(state.zeroFlag == true);
+}
+
+void test_flags_clear_carry_overflow() {
+    MachineState state;
+    state.carryFlag = true;
+    state.overflowFlag = true;
+    Flags::clearCarryOverflow(state);
+    assert(state.carryFlag == false);
+    assert(state.overflowFlag == false);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
@@ -533,6 +572,10 @@ int main() {
     test_operands_parse_binary();
     test_operands_parse_char();
     test_operands_parse_invalid();
+    test_flags_zero_sign();
+    test_flags_add_carry();
+    test_flags_sub_borrow();
+    test_flags_clear_carry_overflow();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();
