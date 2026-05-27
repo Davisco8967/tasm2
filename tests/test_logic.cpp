@@ -9,6 +9,8 @@
 #include "parser/Parser.h"
 #include "docs/Documentation.h"
 #include "intellisense/Intellisense.h"
+#include "executor/MachineState.h"
+#include "executor/Registers.h"
 
 void test_initAppState_defaults() {
     AppState state;
@@ -396,9 +398,36 @@ void test_intellisense_lookup_empty() {
     assert(s.kind == Intellisense::SUGGESTION_NONE);
 }
 
+void test_registers_word_roundtrip() {
+    MachineState state;
+    Registers::write16(state, "AX", 0x1234);
+    assert(Registers::read16(state, "AX") == 0x1234);
+    assert(Registers::read8(state, "AH") == 0x12);
+    assert(Registers::read8(state, "AL") == 0x34);
+}
+
+void test_registers_byte_updates_word() {
+    MachineState state;
+    Registers::write16(state, "AX", 0x0000);
+    Registers::write8(state, "AL", 0xFF);
+    assert(Registers::read16(state, "AX") == 0x00FF);
+    Registers::write8(state, "AH", 0x12);
+    assert(Registers::read16(state, "AX") == 0x12FF);
+}
+
+void test_registers_classification() {
+    assert(Registers::is8BitRegister("AL") == true);
+    assert(Registers::is8BitRegister("AX") == false);
+    assert(Registers::is16BitRegister("SI") == true);
+    assert(Registers::is16BitRegister("AH") == false);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
+    test_registers_word_roundtrip();
+    test_registers_byte_updates_word();
+    test_registers_classification();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();
