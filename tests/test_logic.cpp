@@ -17,6 +17,98 @@
 #include "executor/Flags.h"
 #include "executor/Executor.h"
 #include "ui/ValueFormat.h"
+#include "parser/Macros.h"
+
+void test_macro_no_params() {
+    std::vector<SourceLine> input;
+    input.push_back(SourceLine{"clear MACRO", 1});
+    input.push_back(SourceLine{"xor ax, ax", 2});
+    input.push_back(SourceLine{"ENDM", 3});
+    input.push_back(SourceLine{"clear", 4});
+    std::vector<MacroError> errors;
+    std::vector<SourceLine> out = Macros::expand(input, errors);
+    assert(errors.empty());
+    assert(out.size() == 1);
+    assert(out[0].text == "xor ax, ax");
+    assert(out[0].originalLineNumber == 4);
+}
+
+void test_macro_with_params() {
+    std::vector<SourceLine> input;
+    input.push_back(SourceLine{"saluta MACRO destinatario", 1});
+    input.push_back(SourceLine{"mov dx, offset destinatario", 2});
+    input.push_back(SourceLine{"ENDM", 3});
+    input.push_back(SourceLine{"saluta msg", 4});
+    std::vector<MacroError> errors;
+    std::vector<SourceLine> out = Macros::expand(input, errors);
+    assert(errors.empty());
+    assert(out.size() == 1);
+    assert(out[0].text == "mov dx, offset msg");
+}
+
+void test_macro_whole_word_substitution() {
+    std::vector<SourceLine> input;
+    input.push_back(SourceLine{"m MACRO a", 1});
+    input.push_back(SourceLine{"mov ax, a", 2});
+    input.push_back(SourceLine{"ENDM", 3});
+    input.push_back(SourceLine{"m 5", 4});
+    std::vector<MacroError> errors;
+    std::vector<SourceLine> out = Macros::expand(input, errors);
+    assert(out.size() == 1);
+    assert(out[0].text == "mov ax, 5");
+}
+
+void test_macro_multiple_calls() {
+    std::vector<SourceLine> input;
+    input.push_back(SourceLine{"inc2 MACRO r", 1});
+    input.push_back(SourceLine{"inc r", 2});
+    input.push_back(SourceLine{"inc r", 3});
+    input.push_back(SourceLine{"ENDM", 4});
+    input.push_back(SourceLine{"inc2 ax", 5});
+    input.push_back(SourceLine{"inc2 bx", 6});
+    std::vector<MacroError> errors;
+    std::vector<SourceLine> out = Macros::expand(input, errors);
+    assert(out.size() == 4);
+    assert(out[0].text == "inc ax");
+    assert(out[1].text == "inc ax");
+    assert(out[2].text == "inc bx");
+    assert(out[3].text == "inc bx");
+}
+
+void test_macro_nested() {
+    std::vector<SourceLine> input;
+    input.push_back(SourceLine{"inner MACRO", 1});
+    input.push_back(SourceLine{"inc ax", 2});
+    input.push_back(SourceLine{"ENDM", 3});
+    input.push_back(SourceLine{"outer MACRO", 4});
+    input.push_back(SourceLine{"inner", 5});
+    input.push_back(SourceLine{"ENDM", 6});
+    input.push_back(SourceLine{"outer", 7});
+    std::vector<MacroError> errors;
+    std::vector<SourceLine> out = Macros::expand(input, errors);
+    assert(errors.empty());
+    assert(out.size() == 1);
+    assert(out[0].text == "inc ax");
+    assert(out[0].originalLineNumber == 7);
+}
+
+void test_macro_endm_without_macro() {
+    std::vector<SourceLine> input;
+    input.push_back(SourceLine{"ENDM", 1});
+    std::vector<MacroError> errors;
+    std::vector<SourceLine> out = Macros::expand(input, errors);
+    assert(errors.size() == 1);
+    assert(errors[0].lineNumber == 1);
+}
+
+void test_macro_unterminated() {
+    std::vector<SourceLine> input;
+    input.push_back(SourceLine{"m MACRO", 1});
+    input.push_back(SourceLine{"inc ax", 2});
+    std::vector<MacroError> errors;
+    std::vector<SourceLine> out = Macros::expand(input, errors);
+    assert(errors.size() == 1);
+}
 
 void test_valueformat_byte_hex() {
     assert(ValueFormat::formatByte(0x0A, ENC_HEX) == "0Ah");
@@ -1170,6 +1262,13 @@ int main() {
     test_autoplay_two_steps_at_two_ips();
     test_autoplay_accumulates_below_threshold();
     test_autoplay_zero_speed_no_steps();
+    test_macro_no_params();
+    test_macro_with_params();
+    test_macro_whole_word_substitution();
+    test_macro_multiple_calls();
+    test_macro_nested();
+    test_macro_endm_without_macro();
+    test_macro_unterminated();
     test_registers_word_roundtrip();
     test_registers_byte_updates_word();
     test_registers_classification();

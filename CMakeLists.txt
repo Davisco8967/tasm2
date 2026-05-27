@@ -39,6 +39,7 @@ add_executable(tasm2_tests
     src/app/Actions.cpp
     src/parser/Tokens.cpp
     src/parser/Parser.cpp
+    src/parser/Macros.cpp
     src/docs/Documentation.cpp
     src/intellisense/Intellisense.cpp
     src/executor/Registers.cpp

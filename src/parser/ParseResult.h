@@ -7,22 +7,26 @@
 #include "structures/DataSegment.h"
 #include "structures/CodeSegment.h"
 
-enum ParseErrorType {
+enum ParseErrorType
+{
     ERR_UNKNOWN_SECTION,
     ERR_BAD_DATA_DIRECTIVE,
     ERR_BAD_ARRAY,
     ERR_UNKNOWN_OPCODE,
-    ERR_MISSING_OPERAND
+    ERR_MISSING_OPERAND,
+    ERR_MACRO
 };
 
-struct ParseError {
+struct ParseError
+{
     int lineNumber;
     std::string lineText;
     std::string message;
     ParseErrorType type;
 };
 
-struct ParseResult {
+struct ParseResult
+{
     std::vector<StackData> stackLines;
     std::vector<DataSegment> dataLines;
     std::vector<CodeSegment> codeLines;
