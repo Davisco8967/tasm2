@@ -856,6 +856,97 @@ void test_executor_ror() {
     assert(state.carryFlag == true);
 }
 
+void test_executor_jmp() {
+    ParseResult result = Parser::parseSource(
+        ".code\n"
+        "MOV AX, 1\n"
+        "JMP fine\n"
+        "MOV AX, 99\n"
+        "fine: HLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 1);
+}
+
+void test_executor_je_taken() {
+    ParseResult result = Parser::parseSource(
+        ".code\n"
+        "MOV AX, 5\n"
+        "CMP AX, 5\n"
+        "JE uguale\n"
+        "MOV BX, 1\n"
+        "JMP fine\n"
+        "uguale: MOV BX, 2\n"
+        "fine: HLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "BX") == 2);
+}
+
+void test_executor_jne_not_taken() {
+    ParseResult result = Parser::parseSource(
+        ".code\n"
+        "MOV AX, 5\n"
+        "CMP AX, 5\n"
+        "JNE diverso\n"
+        "MOV BX, 7\n"
+        "JMP fine\n"
+        "diverso: MOV BX, 8\n"
+        "fine: HLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "BX") == 7);
+}
+
+void test_executor_loop() {
+    ParseResult result = Parser::parseSource(
+        ".code\n"
+        "MOV CX, 3\n"
+        "MOV AX, 0\n"
+        "ancora: INC AX\n"
+        "LOOP ancora\n"
+        "HLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 3);
+    assert(Registers::read16(state, "CX") == 0);
+}
+
+void test_executor_call_ret() {
+    ParseResult result = Parser::parseSource(
+        ".code\n"
+        "MOV AX, 1\n"
+        "CALL imposta\n"
+        "INC AX\n"
+        "HLT\n"
+        "imposta: MOV BX, 7\n"
+        "RET\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(Registers::read16(state, "AX") == 2);
+    assert(Registers::read16(state, "BX") == 7);
+}
+
+void test_executor_hlt_stops() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 1\nHLT\nMOV AX, 99\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(state.halted == true);
+    assert(Registers::read16(state, "AX") == 1);
+}
+
 int main() {
     test_initAppState_defaults();
     test_appScreen_hasExecutor();
@@ -904,6 +995,12 @@ int main() {
     test_executor_shr();
     test_executor_rol();
     test_executor_ror();
+    test_executor_jmp();
+    test_executor_je_taken();
+    test_executor_jne_not_taken();
+    test_executor_loop();
+    test_executor_call_ret();
+    test_executor_hlt_stops();
     test_documentation_opcode();
     test_documentation_register();
     test_documentation_directive();

@@ -483,7 +483,108 @@ namespace {
         return true;
     }
 
+    void jumpTo(ExecutionContext& ctx, MachineState& state, const std::string& label) {
+        std::string upper = Tokens::toUpper(label);
+        std::map<std::string, int>::const_iterator found = ctx.labels.find(upper);
+        if (found != ctx.labels.end()) {
+            state.currentInstruction = firstExecutable(ctx.code, found->second);
+        }
+    }
+
+    bool isConditionalJump(OpCode opcode) {
+        if (opcode == OP_JE || opcode == OP_JNE || opcode == OP_JZ || opcode == OP_JNZ ||
+            opcode == OP_JG || opcode == OP_JGE || opcode == OP_JL || opcode == OP_JLE ||
+            opcode == OP_JA || opcode == OP_JAE || opcode == OP_JB || opcode == OP_JBE ||
+            opcode == OP_JC || opcode == OP_JNC || opcode == OP_JO || opcode == OP_JNO ||
+            opcode == OP_JS || opcode == OP_JNS) {
+            return true;
+        }
+        return false;
+    }
+
+    bool conditionMet(const MachineState& state, OpCode opcode) {
+        if (opcode == OP_JE || opcode == OP_JZ) {
+            return state.zeroFlag;
+        }
+        if (opcode == OP_JNE || opcode == OP_JNZ) {
+            return state.zeroFlag == false;
+        }
+        if (opcode == OP_JS) {
+            return state.signFlag;
+        }
+        if (opcode == OP_JNS) {
+            return state.signFlag == false;
+        }
+        if (opcode == OP_JC || opcode == OP_JB) {
+            return state.carryFlag;
+        }
+        if (opcode == OP_JNC || opcode == OP_JAE) {
+            return state.carryFlag == false;
+        }
+        if (opcode == OP_JO) {
+            return state.overflowFlag;
+        }
+        if (opcode == OP_JNO) {
+            return state.overflowFlag == false;
+        }
+        if (opcode == OP_JG) {
+            return state.zeroFlag == false && state.signFlag == state.overflowFlag;
+        }
+        if (opcode == OP_JGE) {
+            return state.signFlag == state.overflowFlag;
+        }
+        if (opcode == OP_JL) {
+            return state.signFlag != state.overflowFlag;
+        }
+        if (opcode == OP_JLE) {
+            return state.zeroFlag || state.signFlag != state.overflowFlag;
+        }
+        if (opcode == OP_JA) {
+            return state.carryFlag == false && state.zeroFlag == false;
+        }
+        if (opcode == OP_JBE) {
+            return state.carryFlag || state.zeroFlag;
+        }
+        return false;
+    }
+
     bool executeControlFlow(ExecutionContext& ctx, MachineState& state, const CodeSegment& line, int fallthrough) {
+        if (line.opcode == OP_NOP) {
+            return true;
+        }
+        if (line.opcode == OP_HLT) {
+            state.halted = true;
+            return true;
+        }
+        if (line.opcode == OP_JMP) {
+            jumpTo(ctx, state, line.operand1);
+            return true;
+        }
+        if (isConditionalJump(line.opcode)) {
+            if (conditionMet(state, line.opcode)) {
+                jumpTo(ctx, state, line.operand1);
+            }
+            return true;
+        }
+        if (line.opcode == OP_LOOP) {
+            uint16_t counter = Registers::read16(state, "CX");
+            counter = (uint16_t)(counter - 1);
+            Registers::write16(state, "CX", counter);
+            if (counter != 0) {
+                jumpTo(ctx, state, line.operand1);
+            }
+            return true;
+        }
+        if (line.opcode == OP_CALL) {
+            Memory::pushWord(state, (uint16_t)fallthrough);
+            jumpTo(ctx, state, line.operand1);
+            return true;
+        }
+        if (line.opcode == OP_RET) {
+            int target = (int)Memory::popWord(state);
+            state.currentInstruction = target;
+            return true;
+        }
         return false;
     }
 
