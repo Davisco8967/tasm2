@@ -6,6 +6,7 @@
 namespace HelpScreen
 {
     void render(AppState &state);
+    void renderCredits(AppState &state);
 }
 
 #endif

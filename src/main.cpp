@@ -74,6 +74,7 @@ int main()
         }
 
         HelpScreen::render(state);
+        HelpScreen::renderCredits(state);
 
         Shortcuts::handle(state);
         SaveDialog::render(state);

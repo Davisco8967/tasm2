@@ -44,3 +44,40 @@ void HelpScreen::render(AppState &state)
         state.showHelpWindow = false;
     }
 }
+
+void HelpScreen::renderCredits(AppState &state)
+{
+    if (state.showCreditsWindow == false)
+    {
+        return;
+    }
+
+    ImGui::OpenPopup("Crediti");
+    ImVec2 center = ImGui::GetMainViewport()->GetCenter();
+    ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+
+    bool open = true;
+    if (ImGui::BeginPopupModal("Crediti", &open, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::TextUnformatted("TASM2 IDE");
+        ImGui::Separator();
+        ImGui::TextUnformatted("Simulatore ed editor Assembly 8086");
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Autori:");
+        ImGui::BulletText("Autore 1");
+        ImGui::BulletText("Autore 2");
+        ImGui::BulletText("Autore 3");
+        ImGui::Spacing();
+        if (ImGui::Button("Chiudi"))
+        {
+            state.showCreditsWindow = false;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    if (open == false)
+    {
+        state.showCreditsWindow = false;
+    }
+}

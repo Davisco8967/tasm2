@@ -146,6 +146,14 @@ void MenuBar::render(AppState &state)
             }
             ImGui::EndMenu();
         }
+        if (ImGui::BeginMenu("Crediti"))
+        {
+            if (ImGui::MenuItem("Informazioni sugli autori"))
+            {
+                state.showCreditsWindow = true;
+            }
+            ImGui::EndMenu();
+        }
         ImGui::EndMainMenuBar();
     }
 }
