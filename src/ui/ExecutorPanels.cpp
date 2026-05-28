@@ -129,3 +129,71 @@ void ExecutorPanels::renderFlags(const MachineState &machine)
         ImGui::EndTable();
     }
 }
+
+void ExecutorPanels::renderStack(AppState &state, const MachineState &machine)
+{
+    ImGui::TextUnformatted("Stack");
+    ImGui::Separator();
+    int stackTop = (int)machine.stack.size();
+    int stackPointer = (int)machine.sp;
+    if (stackPointer >= stackTop)
+    {
+        ImGui::TextUnformatted("(stack vuoto)");
+        return;
+    }
+    int offset = stackPointer;
+    while (offset + 1 < stackTop)
+    {
+        uint16_t word = (uint16_t)((unsigned int)machine.stack[offset] | ((unsigned int)machine.stack[offset + 1] << 8));
+        std::string value = ValueFormat::formatWord(word, state.encoding);
+        if (offset == stackPointer)
+        {
+            ImGui::Text("SP -> [%04X] %s", offset, value.c_str());
+        }
+        else
+        {
+            ImGui::Text("       [%04X] %s", offset, value.c_str());
+        }
+        offset = offset + 2;
+    }
+}
+
+void ExecutorPanels::renderVariables(AppState &state, const MachineState &machine)
+{
+    ImGui::TextUnformatted("Variabili (.data)");
+    ImGui::Separator();
+    if (machine.variables.empty())
+    {
+        ImGui::TextUnformatted("(nessuna variabile)");
+        return;
+    }
+    if (ImGui::BeginTable("Variables", 3, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg))
+    {
+        ImGui::TableSetupColumn("Nome");
+        ImGui::TableSetupColumn("Tipo");
+        ImGui::TableSetupColumn("Valore");
+        ImGui::TableHeadersRow();
+        for (size_t index = 0; index < machine.variables.size(); index = index + 1)
+        {
+            const Variable &variable = machine.variables[index];
+            std::vector<std::string> elements = DataView::formatVariableElements(variable, state.encoding);
+            std::string joined;
+            for (size_t elementIndex = 0; elementIndex < elements.size(); elementIndex = elementIndex + 1)
+            {
+                if (elementIndex > 0)
+                {
+                    joined = joined + " ";
+                }
+                joined = joined + elements[elementIndex];
+            }
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::TextUnformatted(variable.name.c_str());
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted(DataView::dataTypeName(variable.type).c_str());
+            ImGui::TableSetColumnIndex(2);
+            ImGui::TextUnformatted(joined.c_str());
+        }
+        ImGui::EndTable();
+    }
+}
