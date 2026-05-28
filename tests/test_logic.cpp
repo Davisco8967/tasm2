@@ -1183,6 +1183,26 @@ void test_executor_idiv_negative() {
     assert((int8_t)Registers::read8(state, "AL") == -4);
 }
 
+void test_executor_push_full_stack_halts() {
+    ParseResult result = Parser::parseSource(".stack 4\n.code\nPUSH AX\nPUSH AX\nPUSH AX\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(state.halted == true);
+    assert(state.outputBuffer.find("pieno") != std::string::npos);
+}
+
+void test_executor_div_overflow_message() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 65535\nMOV BL, 1\nDIV BL\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(state.halted == true);
+    assert(state.outputBuffer.find("overflow") != std::string::npos);
+}
+
 void test_executor_and() {
     ParseResult result = Parser::parseSource(".code\nMOV AX, 12\nAND AX, 10\nHLT\n");
     ExecutionContext ctx;
@@ -1559,6 +1579,8 @@ int main() {
     test_executor_mul_byte();
     test_executor_mul_word();
     test_executor_div_byte();
+    test_executor_push_full_stack_halts();
+    test_executor_div_overflow_message();
     test_executor_idiv_negative();
     test_executor_and();
     test_executor_or_xor();

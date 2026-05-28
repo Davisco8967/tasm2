@@ -201,6 +201,11 @@ namespace
         }
         if (line.opcode == OP_PUSH)
         {
+            if ((int)state.sp < 2)
+            {
+                raiseRuntimeError(state, "stack pieno, PUSH non eseguibile");
+                return true;
+            }
             int value = Operands::readOperand(state, line.operand1, line.op1Type);
             Memory::pushWord(state, (uint16_t)(value & 0xFFFF));
             return true;
@@ -364,7 +369,13 @@ namespace
                     return true;
                 }
                 int dividend = (int)Registers::read16(state, "AX");
-                Registers::write8(state, "AL", (uint8_t)(dividend / d));
+                int quotient = dividend / d;
+                if (quotient > 0xFF)
+                {
+                    raiseRuntimeError(state, "overflow nella divisione (quoziente troppo grande)");
+                    return true;
+                }
+                Registers::write8(state, "AL", (uint8_t)quotient);
                 Registers::write8(state, "AH", (uint8_t)(dividend % d));
             }
             else
@@ -376,7 +387,13 @@ namespace
                     return true;
                 }
                 unsigned int dividend = ((unsigned int)Registers::read16(state, "DX") << 16) | (unsigned int)Registers::read16(state, "AX");
-                Registers::write16(state, "AX", (uint16_t)(dividend / d));
+                unsigned int quotient = dividend / d;
+                if (quotient > 0xFFFF)
+                {
+                    raiseRuntimeError(state, "overflow nella divisione (quoziente troppo grande)");
+                    return true;
+                }
+                Registers::write16(state, "AX", (uint16_t)quotient);
                 Registers::write16(state, "DX", (uint16_t)(dividend % d));
             }
             return true;
@@ -394,7 +411,13 @@ namespace
                     return true;
                 }
                 int dividend = (int)(int16_t)Registers::read16(state, "AX");
-                Registers::write8(state, "AL", (uint8_t)(dividend / d));
+                int quotient = dividend / d;
+                if (quotient < -128 || quotient > 127)
+                {
+                    raiseRuntimeError(state, "overflow nella divisione (quoziente fuori range)");
+                    return true;
+                }
+                Registers::write8(state, "AL", (uint8_t)quotient);
                 Registers::write8(state, "AH", (uint8_t)(dividend % d));
             }
             else
@@ -406,7 +429,13 @@ namespace
                     return true;
                 }
                 int dividend = (int)((((unsigned int)Registers::read16(state, "DX")) << 16) | (unsigned int)Registers::read16(state, "AX"));
-                Registers::write16(state, "AX", (uint16_t)(dividend / d));
+                int quotient = dividend / d;
+                if (quotient < -32768 || quotient > 32767)
+                {
+                    raiseRuntimeError(state, "overflow nella divisione (quoziente fuori range)");
+                    return true;
+                }
+                Registers::write16(state, "AX", (uint16_t)quotient);
                 Registers::write16(state, "DX", (uint16_t)(dividend % d));
             }
             return true;
@@ -728,6 +757,11 @@ namespace
         }
         if (line.opcode == OP_CALL)
         {
+            if ((int)state.sp < 2)
+            {
+                raiseRuntimeError(state, "stack pieno, CALL non eseguibile");
+                return true;
+            }
             Memory::pushWord(state, (uint16_t)fallthrough);
             jumpTo(ctx, state, line.operand1);
             return true;
