@@ -20,6 +20,7 @@
 #include "ui/ValueFormat.h"
 #include "ui/DataView.h"
 #include "parser/Macros.h"
+#include "parser/Semantics.h"
 
 void test_macro_no_params() {
     std::vector<SourceLine> input;
@@ -176,6 +177,46 @@ void test_codeline_has_line_number() {
         }
     }
     assert(foundHlt);
+}
+
+void test_semantics_parse_decimal_and_sign() {
+    long long value = 0;
+    assert(Semantics::parseSignedNumber("255", value) == true);
+    assert(value == 255);
+    assert(Semantics::parseSignedNumber("-128", value) == true);
+    assert(value == -128);
+}
+
+void test_semantics_parse_hex_bin_char() {
+    long long value = 0;
+    assert(Semantics::parseSignedNumber("0FFh", value) == true);
+    assert(value == 255);
+    assert(Semantics::parseSignedNumber("1010b", value) == true);
+    assert(value == 10);
+    assert(Semantics::parseSignedNumber("'A'", value) == true);
+    assert(value == 65);
+}
+
+void test_semantics_parse_rejects_symbol() {
+    long long value = 0;
+    assert(Semantics::parseSignedNumber("foo", value) == false);
+}
+
+void test_semantics_fits_in_type() {
+    assert(Semantics::fitsInType(255, TYPE_DB) == true);
+    assert(Semantics::fitsInType(256, TYPE_DB) == false);
+    assert(Semantics::fitsInType(-128, TYPE_DB) == true);
+    assert(Semantics::fitsInType(-129, TYPE_DB) == false);
+    assert(Semantics::fitsInType(65535, TYPE_DW) == true);
+    assert(Semantics::fitsInType(65536, TYPE_DW) == false);
+    assert(Semantics::fitsInType(4294967295LL, TYPE_DD) == true);
+    assert(Semantics::fitsInType(4294967296LL, TYPE_DD) == false);
+}
+
+void test_semantics_register_width() {
+    assert(Semantics::registerByteWidth("AL") == 1);
+    assert(Semantics::registerByteWidth("ax") == 2);
+    assert(Semantics::registerByteWidth("foo") == 0);
 }
 
 void test_registers_segment_roundtrip() {
@@ -1699,6 +1740,11 @@ int main() {
     test_parse_unknown_directive_still_errors();
     test_parse_macro_expanded_in_code();
     test_codeline_has_line_number();
+    test_semantics_parse_decimal_and_sign();
+    test_semantics_parse_hex_bin_char();
+    test_semantics_parse_rejects_symbol();
+    test_semantics_fits_in_type();
+    test_semantics_register_width();
     test_registers_segment_roundtrip();
     test_executor_atdata_into_ds();
     test_executor_push_pop_segment();

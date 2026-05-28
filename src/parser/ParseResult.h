@@ -14,7 +14,10 @@ enum ParseErrorType
     ERR_BAD_ARRAY,
     ERR_UNKNOWN_OPCODE,
     ERR_MISSING_OPERAND,
-    ERR_MACRO
+    ERR_MACRO,
+    ERR_UNDEFINED_SYMBOL,
+    ERR_UNDEFINED_LABEL,
+    ERR_OVERFLOW
 };
 
 struct ParseError
