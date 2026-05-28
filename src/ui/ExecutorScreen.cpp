@@ -1,6 +1,7 @@
 #include "ui/ExecutorScreen.h"
 #include "ui/ValueFormat.h"
 #include "executor/Executor.h"
+#include "ui/ExecutorPanels.h"
 #include "parser/ParseResult.h"
 #include <imgui/imgui.h>
 #include <string>
@@ -269,81 +270,6 @@ static std::string instructionText(const CodeSegment &segment)
     return text;
 }
 
-static void renderRegisterRow(AppState &state, const char *name, uint16_t value)
-{
-    uint8_t high = (uint8_t)((value >> 8) & 0xFF);
-    uint8_t low = (uint8_t)(value & 0xFF);
-    std::string full = ValueFormat::formatRegisterWord(value, state.encoding);
-    std::string highText = ValueFormat::formatRegisterByte(high, state.encoding);
-    std::string lowText = ValueFormat::formatRegisterByte(low, state.encoding);
-    ImGui::Text("%s = %s    H=%s  L=%s", name, full.c_str(), highText.c_str(), lowText.c_str());
-}
-
-static void renderState(AppState &state)
-{
-    const MachineState &machine = Executor::current(state.execCtx);
-
-    ImGui::TextUnformatted("Registri");
-    ImGui::Separator();
-    renderRegisterRow(state, "AX", machine.ax);
-    renderRegisterRow(state, "BX", machine.bx);
-    renderRegisterRow(state, "CX", machine.cx);
-    renderRegisterRow(state, "DX", machine.dx);
-
-    ImGui::Spacing();
-    ImGui::TextUnformatted("Stack");
-    ImGui::Separator();
-    int stackTop = (int)machine.stack.size();
-    int stackPointer = (int)machine.sp;
-    if (stackPointer >= stackTop)
-    {
-        ImGui::TextUnformatted("(stack vuoto)");
-    }
-    else
-    {
-        int offset = stackPointer;
-        while (offset + 1 < stackTop)
-        {
-            uint16_t word = (uint16_t)((unsigned int)machine.stack[offset] | ((unsigned int)machine.stack[offset + 1] << 8));
-            std::string value = ValueFormat::formatWord(word, state.encoding);
-            if (offset == stackPointer)
-            {
-                ImGui::Text("SP -> [%04X] %s", offset, value.c_str());
-            }
-            else
-            {
-                ImGui::Text("      [%04X] %s", offset, value.c_str());
-            }
-            offset = offset + 2;
-        }
-    }
-
-    ImGui::Spacing();
-    ImGui::TextUnformatted("Flag");
-    ImGui::Separator();
-    ImGui::Text("C=%d  Z=%d  S=%d  O=%d  P=%d  A=%d  T=%d  I=%d  D=%d",
-                (int)machine.carryFlag, (int)machine.zeroFlag, (int)machine.signFlag,
-                (int)machine.overflowFlag, (int)machine.parityFlag, (int)machine.auxiliaryFlag,
-                (int)machine.trapFlag, (int)machine.interruptFlag, (int)machine.directionFlag);
-
-    ImGui::Spacing();
-    ImGui::TextUnformatted("Puntatori");
-    ImGui::Separator();
-    ImGui::Text("IP = %s", ValueFormat::formatRegisterWord(machine.ip, state.encoding).c_str());
-    ImGui::Text("SP = %s", ValueFormat::formatRegisterWord(machine.sp, state.encoding).c_str());
-    ImGui::Text("SI = %s", ValueFormat::formatRegisterWord(machine.si, state.encoding).c_str());
-    ImGui::Text("DI = %s", ValueFormat::formatRegisterWord(machine.di, state.encoding).c_str());
-    ImGui::Text("BP = %s", ValueFormat::formatRegisterWord(machine.bp, state.encoding).c_str());
-
-    ImGui::Spacing();
-    ImGui::TextUnformatted("Segmenti");
-    ImGui::Separator();
-    ImGui::Text("CS = %s", ValueFormat::formatRegisterWord(machine.cs, state.encoding).c_str());
-    ImGui::Text("DS = %s", ValueFormat::formatRegisterWord(machine.ds, state.encoding).c_str());
-    ImGui::Text("ES = %s", ValueFormat::formatRegisterWord(machine.es, state.encoding).c_str());
-    ImGui::Text("SS = %s", ValueFormat::formatRegisterWord(machine.ss, state.encoding).c_str());
-}
-
 static void renderCode(AppState &state)
 {
     const MachineState &machine = Executor::current(state.execCtx);
@@ -578,28 +504,54 @@ void ExecutorScreen::render(AppState &state)
 
     advanceAutoPlay(state);
 
+    const MachineState &machine = Executor::current(state.execCtx);
+
+    renderControls(state);
+    ImGui::Separator();
+
     ImVec2 totalSize = ImGui::GetContentRegionAvail();
-    float controlsHeight = 48.0f;
     float consoleHeight = 130.0f;
-    float panesHeight = totalSize.y - controlsHeight - consoleHeight - 16.0f;
-    float leftWidth = totalSize.x * 0.60f;
+    float panesHeight = totalSize.y - consoleHeight - 8.0f;
+    float leftWidth = totalSize.x * 0.40f;
     float rightWidth = totalSize.x - leftWidth - 8.0f;
 
-    ImGui::BeginChild("StatePane", ImVec2(leftWidth, panesHeight), true);
-    renderState(state);
+    ImGui::BeginChild("RegistersColumn", ImVec2(leftWidth, panesHeight), true);
+    ExecutorPanels::renderMainRegisters(state, machine);
+    ImGui::Spacing();
+    ExecutorPanels::renderPointers(state, machine);
+    ImGui::Spacing();
+    ExecutorPanels::renderSegments(state, machine);
+    ImGui::Spacing();
+    ExecutorPanels::renderFlags(machine);
     ImGui::EndChild();
 
     ImGui::SameLine();
 
-    ImGui::BeginChild("CodePane", ImVec2(rightWidth, panesHeight), true);
+    ImGui::BeginChild("RightColumn", ImVec2(rightWidth, panesHeight), false);
+    float codeHeight = panesHeight * 0.50f;
+    ImGui::BeginChild("CodePane", ImVec2(0.0f, codeHeight), true);
     renderCode(state);
+    ImGui::EndChild();
+
+    ImVec2 bottomSize = ImGui::GetContentRegionAvail();
+    float stackWidth = bottomSize.x * 0.45f;
+    float varsWidth = bottomSize.x - stackWidth - 8.0f;
+
+    ImGui::BeginChild("StackPane", ImVec2(stackWidth, 0.0f), true);
+    ExecutorPanels::renderStack(state, machine);
+    ImGui::EndChild();
+
+    ImGui::SameLine();
+
+    ImGui::BeginChild("VariablesPane", ImVec2(varsWidth, 0.0f), true);
+    ExecutorPanels::renderVariables(state, machine);
+    ImGui::EndChild();
+
     ImGui::EndChild();
 
     ImGui::BeginChild("ConsolePane", ImVec2(0.0f, consoleHeight), true);
     renderConsole(state);
     ImGui::EndChild();
-
-    renderControls(state);
 
     ImGui::End();
 }
