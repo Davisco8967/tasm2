@@ -18,6 +18,19 @@ namespace
         state.halted = true;
     }
 
+    void reportOverflow(MachineState &state)
+    {
+        if (state.overflowFlag == false)
+        {
+            return;
+        }
+        if (state.outputBuffer.empty() == false)
+        {
+            state.outputBuffer += "\n";
+        }
+        state.outputBuffer += "Avviso: overflow aritmetico";
+    }
+
     int firstExecutable(const std::vector<CodeSegment> &code, int from)
     {
         int index = from;
@@ -241,6 +254,7 @@ namespace
             int result = a + b + carryIn;
             Flags::updateAddFlags(state, a, b + carryIn, result, isByte);
             Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            reportOverflow(state);
             return true;
         }
         if (line.opcode == OP_SUB || line.opcode == OP_SBB)
@@ -256,6 +270,7 @@ namespace
             int result = a - b - borrow;
             Flags::updateSubFlags(state, a, b + borrow, result, isByte);
             Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            reportOverflow(state);
             return true;
         }
         if (line.opcode == OP_CMP)
@@ -276,6 +291,7 @@ namespace
             Flags::updateAddFlags(state, a, 1, result, isByte);
             state.carryFlag = savedCarry;
             Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            reportOverflow(state);
             return true;
         }
         if (line.opcode == OP_DEC)
@@ -287,6 +303,7 @@ namespace
             Flags::updateSubFlags(state, a, 1, result, isByte);
             state.carryFlag = savedCarry;
             Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            reportOverflow(state);
             return true;
         }
         if (line.opcode == OP_NEG)
@@ -296,6 +313,7 @@ namespace
             int result = 0 - a;
             Flags::updateSubFlags(state, 0, a, result, isByte);
             Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            reportOverflow(state);
             return true;
         }
         if (line.opcode == OP_MUL)
@@ -333,6 +351,7 @@ namespace
                     state.overflowFlag = false;
                 }
             }
+            reportOverflow(state);
             return true;
         }
         if (line.opcode == OP_IMUL)

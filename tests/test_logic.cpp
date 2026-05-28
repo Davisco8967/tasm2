@@ -318,6 +318,26 @@ void test_overflow_code_mov_var_byte() {
     assert(hasErrorType(result, ERR_OVERFLOW));
 }
 
+void test_runtime_overflow_add_note() {
+    ParseResult parseResult = Parser::parseSource(".code\nmov al, 100\nadd al, 50\nhlt\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, parseResult);
+    Executor::step(ctx);
+    Executor::step(ctx);
+    const MachineState &machine = Executor::current(ctx);
+    assert(machine.outputBuffer.find("overflow") != std::string::npos);
+}
+
+void test_runtime_overflow_absent_when_no_overflow() {
+    ParseResult parseResult = Parser::parseSource(".code\nmov al, 10\nadd al, 5\nhlt\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, parseResult);
+    Executor::step(ctx);
+    Executor::step(ctx);
+    const MachineState &machine = Executor::current(ctx);
+    assert(machine.outputBuffer.find("overflow") == std::string::npos);
+}
+
 void test_registers_segment_roundtrip() {
     MachineState state;
     Registers::write16(state, "DS", 0x2000);
@@ -1862,6 +1882,8 @@ int main() {
     test_overflow_code_mov_al_ok();
     test_overflow_code_mov_ax_ok();
     test_overflow_code_mov_var_byte();
+    test_runtime_overflow_add_note();
+    test_runtime_overflow_absent_when_no_overflow();
     test_registers_segment_roundtrip();
     test_executor_atdata_into_ds();
     test_executor_push_pop_segment();
