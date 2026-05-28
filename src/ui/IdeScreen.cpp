@@ -121,9 +121,8 @@ void IdeScreen::render(AppState &state)
     renderSidebarContent(state);
     ImGui::EndChild();
 
-    ImVec2 buttonSize = ImVec2(160.0f, buttonHeight);
     float sidebarAvailWidth = ImGui::GetContentRegionAvail().x;
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sidebarAvailWidth - buttonSize.x);
+    ImVec2 buttonSize = ImVec2(sidebarAvailWidth, buttonHeight);
     if (ImGui::Button("ESEGUI", buttonSize))
     {
         state.content = codeEditor.GetText();
