@@ -293,6 +293,31 @@ void test_validate_array_arithmetic_ok() {
     assert(hasErrorType(result, ERR_UNDEFINED_SYMBOL) == false);
 }
 
+void test_overflow_code_mov_al_too_big() {
+    ParseResult result = Parser::parseSource(".code\nmov al, 300\nhlt\n");
+    assert(hasErrorType(result, ERR_OVERFLOW));
+}
+
+void test_overflow_code_mov_ax_too_big() {
+    ParseResult result = Parser::parseSource(".code\nmov ax, 70000\nhlt\n");
+    assert(hasErrorType(result, ERR_OVERFLOW));
+}
+
+void test_overflow_code_mov_al_ok() {
+    ParseResult result = Parser::parseSource(".code\nmov al, 200\nhlt\n");
+    assert(hasErrorType(result, ERR_OVERFLOW) == false);
+}
+
+void test_overflow_code_mov_ax_ok() {
+    ParseResult result = Parser::parseSource(".code\nmov ax, 300\nhlt\n");
+    assert(hasErrorType(result, ERR_OVERFLOW) == false);
+}
+
+void test_overflow_code_mov_var_byte() {
+    ParseResult result = Parser::parseSource(".data\nb db 0\n.code\nmov b, 300\nhlt\n");
+    assert(hasErrorType(result, ERR_OVERFLOW));
+}
+
 void test_registers_segment_roundtrip() {
     MachineState state;
     Registers::write16(state, "DS", 0x2000);
@@ -1832,6 +1857,11 @@ int main() {
     test_validate_offset_variable_ok();
     test_validate_indexed_base_variable();
     test_validate_array_arithmetic_ok();
+    test_overflow_code_mov_al_too_big();
+    test_overflow_code_mov_ax_too_big();
+    test_overflow_code_mov_al_ok();
+    test_overflow_code_mov_ax_ok();
+    test_overflow_code_mov_var_byte();
     test_registers_segment_roundtrip();
     test_executor_atdata_into_ds();
     test_executor_push_pop_segment();

@@ -240,6 +240,82 @@ static void validateOperand(ParseResult &result, const CodeSegment &line,
     }
 }
 
+static bool isImmediateTargetOpcode(OpCode opcode)
+{
+    if (opcode == OP_MOV || opcode == OP_ADD || opcode == OP_ADC)
+    {
+        return true;
+    }
+    if (opcode == OP_SUB || opcode == OP_SBB || opcode == OP_CMP)
+    {
+        return true;
+    }
+    if (opcode == OP_AND || opcode == OP_OR || opcode == OP_XOR || opcode == OP_TEST)
+    {
+        return true;
+    }
+    return false;
+}
+
+static int targetByteWidth(const ParseResult &result, const std::string &operand, OperandType type)
+{
+    if (type == OPERAND_REGISTER)
+    {
+        return Semantics::registerByteWidth(operand);
+    }
+    if (type == OPERAND_MEMORY)
+    {
+        std::string upper = Tokens::toUpper(Tokens::trim(operand));
+        for (size_t index = 0; index < result.dataLines.size(); index = index + 1)
+        {
+            if (Tokens::toUpper(result.dataLines[index].name) == upper)
+            {
+                if (result.dataLines[index].type == TYPE_DB)
+                {
+                    return 1;
+                }
+                if (result.dataLines[index].type == TYPE_DW)
+                {
+                    return 2;
+                }
+                return 4;
+            }
+        }
+    }
+    return 0;
+}
+
+static void checkImmediateOverflow(ParseResult &result, const CodeSegment &line)
+{
+    if (isImmediateTargetOpcode(line.opcode) == false)
+    {
+        return;
+    }
+    long long value = 0;
+    if (Semantics::parseSignedNumber(line.operand2, value) == false)
+    {
+        return;
+    }
+    int width = targetByteWidth(result, line.operand1, line.op1Type);
+    if (width == 0)
+    {
+        return;
+    }
+    DataType type = TYPE_DD;
+    if (width == 1)
+    {
+        type = TYPE_DB;
+    }
+    else if (width == 2)
+    {
+        type = TYPE_DW;
+    }
+    if (Semantics::fitsInType(value, type) == false)
+    {
+        addSemanticError(result, line, "Valore immediato fuori range per l'operando: " + line.operand2, ERR_OVERFLOW);
+    }
+}
+
 void Semantics::validate(ParseResult &result)
 {
     std::vector<std::string> variables;
@@ -264,5 +340,6 @@ void Semantics::validate(ParseResult &result)
         }
         validateOperand(result, line, line.operand1, line.op1Type, variables, labels);
         validateOperand(result, line, line.operand2, line.op2Type, variables, labels);
+        checkImmediateOverflow(result, line);
     }
 }
