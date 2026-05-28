@@ -7,6 +7,7 @@
 #include <app/Settings.h>
 #include <app/Actions.h>
 #include <ui/MenuBar.h>
+#include <ui/Theme.h>
 #include <ui/WelcomeScreen.h>
 #include <ui/IdeScreen.h>
 #include <ui/ExecutorScreen.h>
@@ -55,6 +56,8 @@ int main()
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
+        Theme::apply(state);
+
         MenuBar::render(state);
 
         if (state.currentScreen == SCREEN_WELCOME)
@@ -85,7 +88,8 @@ int main()
         int display_h;
         glfwGetFramebufferSize(window, &display_w, &display_h);
         glViewport(0, 0, display_w, display_h);
-        glClearColor(0.15f, 0.16f, 0.21f, 1.0f);
+        ImVec4 backgroundColor = Theme::clearColor(state);
+        glClearColor(backgroundColor.x, backgroundColor.y, backgroundColor.z, backgroundColor.w);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         glfwSwapBuffers(window);
