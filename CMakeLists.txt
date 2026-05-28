@@ -22,7 +22,13 @@ file(GLOB_RECURSE APP_SOURCES
     "src/*.cpp"
 )
 
-add_executable(TASM2_IDE ${APP_SOURCES} ${IMGUI_SOURCES} external/ImGuiColorTextEdit/TextEditor.cpp)
+set(APP_RESOURCES "")
+if(WIN32)
+    enable_language(RC)
+    set(APP_RESOURCES ${CMAKE_CURRENT_SOURCE_DIR}/resources/app.rc)
+endif()
+
+add_executable(TASM2_IDE ${APP_SOURCES} ${IMGUI_SOURCES} external/ImGuiColorTextEdit/TextEditor.cpp ${APP_RESOURCES})
 
 target_link_libraries(TASM2_IDE
     ${CMAKE_CURRENT_SOURCE_DIR}/external/glfw/lib/libglfw3.a
@@ -31,6 +37,10 @@ target_link_libraries(TASM2_IDE
     imm32
     comdlg32
 )
+
+if(WIN32)
+    set_target_properties(TASM2_IDE PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
 
 add_executable(tasm2_tests
     tests/test_logic.cpp
