@@ -7,6 +7,17 @@
 
 namespace
 {
+    void raiseRuntimeError(MachineState &state, const std::string &message)
+    {
+        if (state.outputBuffer.empty() == false)
+        {
+            state.outputBuffer += "\n";
+        }
+        state.outputBuffer += "Errore di esecuzione: ";
+        state.outputBuffer += message;
+        state.halted = true;
+    }
+
     int firstExecutable(const std::vector<CodeSegment> &code, int from)
     {
         int index = from;
@@ -196,6 +207,11 @@ namespace
         }
         if (line.opcode == OP_POP)
         {
+            if ((int)state.sp + 2 > (int)state.stack.size())
+            {
+                raiseRuntimeError(state, "stack vuoto, POP non eseguibile");
+                return true;
+            }
             uint16_t value = Memory::popWord(state);
             Operands::writeOperand(state, line.operand1, line.op1Type, (int)value);
             return true;
@@ -344,7 +360,7 @@ namespace
                 int d = divisor & 0xFF;
                 if (d == 0)
                 {
-                    state.halted = true;
+                    raiseRuntimeError(state, "divisione per zero");
                     return true;
                 }
                 int dividend = (int)Registers::read16(state, "AX");
@@ -356,7 +372,7 @@ namespace
                 unsigned int d = (unsigned int)(divisor & 0xFFFF);
                 if (d == 0)
                 {
-                    state.halted = true;
+                    raiseRuntimeError(state, "divisione per zero");
                     return true;
                 }
                 unsigned int dividend = ((unsigned int)Registers::read16(state, "DX") << 16) | (unsigned int)Registers::read16(state, "AX");
@@ -374,7 +390,7 @@ namespace
                 int d = (int)(int8_t)(divisor & 0xFF);
                 if (d == 0)
                 {
-                    state.halted = true;
+                    raiseRuntimeError(state, "divisione per zero");
                     return true;
                 }
                 int dividend = (int)(int16_t)Registers::read16(state, "AX");
@@ -386,7 +402,7 @@ namespace
                 int d = (int)(int16_t)(divisor & 0xFFFF);
                 if (d == 0)
                 {
-                    state.halted = true;
+                    raiseRuntimeError(state, "divisione per zero");
                     return true;
                 }
                 int dividend = (int)((((unsigned int)Registers::read16(state, "DX")) << 16) | (unsigned int)Registers::read16(state, "AX"));
@@ -718,6 +734,11 @@ namespace
         }
         if (line.opcode == OP_RET)
         {
+            if ((int)state.sp + 2 > (int)state.stack.size())
+            {
+                raiseRuntimeError(state, "stack vuoto, RET senza CALL");
+                return true;
+            }
             int target = (int)Memory::popWord(state);
             state.currentInstruction = target;
             return true;

@@ -1049,6 +1049,36 @@ void test_executor_push_pop() {
     assert(Registers::read16(state, "BX") == 0x1234);
 }
 
+void test_executor_pop_empty_stack_halts() {
+    ParseResult result = Parser::parseSource(".code\nPOP AX\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(state.halted == true);
+    assert(state.outputBuffer.find("stack") != std::string::npos);
+}
+
+void test_executor_ret_empty_stack_halts() {
+    ParseResult result = Parser::parseSource(".code\nRET\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(state.halted == true);
+    assert(state.outputBuffer.find("stack") != std::string::npos);
+}
+
+void test_executor_div_by_zero_message() {
+    ParseResult result = Parser::parseSource(".code\nMOV AX, 10\nMOV BL, 0\nDIV BL\nHLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    while (Executor::step(ctx)) { }
+    const MachineState& state = Executor::current(ctx);
+    assert(state.halted == true);
+    assert(state.outputBuffer.find("divisione") != std::string::npos);
+}
+
 void test_executor_lea() {
     ParseResult result = Parser::parseSource(
         ".data\n"
@@ -1517,6 +1547,9 @@ int main() {
     test_executor_mov();
     test_executor_xchg();
     test_executor_push_pop();
+    test_executor_pop_empty_stack_halts();
+    test_executor_ret_empty_stack_halts();
+    test_executor_div_by_zero_message();
     test_executor_lea();
     test_executor_add();
     test_executor_sub_to_zero();
