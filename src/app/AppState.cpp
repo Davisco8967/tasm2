@@ -25,4 +25,9 @@ void initAppState(AppState &state)
     state.playAccumulator = 0.0f;
     state.executorNeedsInit = false;
     state.splitMainRegisters = false;
+    state.themeMode = THEME_DARK;
+    state.accentR = 0.26f;
+    state.accentG = 0.59f;
+    state.accentB = 0.98f;
+    state.showCreditsWindow = false;
 }

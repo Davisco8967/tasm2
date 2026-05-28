@@ -25,6 +25,12 @@ enum PendingAction
     ACTION_QUIT
 };
 
+enum ThemeMode
+{
+    THEME_DARK,
+    THEME_LIGHT
+};
+
 struct AppState
 {
     AppScreen currentScreen;
@@ -48,6 +54,11 @@ struct AppState
     float playAccumulator;
     bool executorNeedsInit;
     bool splitMainRegisters;
+    ThemeMode themeMode;
+    float accentR;
+    float accentG;
+    float accentB;
+    bool showCreditsWindow;
 };
 
 void initAppState(AppState &state);
