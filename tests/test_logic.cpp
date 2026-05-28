@@ -984,11 +984,11 @@ void test_operands_word_array_arithmetic() {
     state.variables.push_back(vett);
 
     assert(Operands::readOperand(state, "VETT", OPERAND_MEMORY) == 0x1111);
-    assert(Operands::readOperand(state, "VETT+2", OPERAND_MEMORY) == 0x2222);
-    assert(Operands::readOperand(state, "[VETT+4]", OPERAND_INDEXED) == 0x3333);
+    assert(Operands::readOperand(state, "VETT+1", OPERAND_MEMORY) == 0x2222);
+    assert(Operands::readOperand(state, "[VETT+2]", OPERAND_INDEXED) == 0x3333);
 
-    Operands::writeOperand(state, "VETT+2", OPERAND_MEMORY, 0xABCD);
-    assert(Operands::readOperand(state, "VETT+2", OPERAND_MEMORY) == 0xABCD);
+    Operands::writeOperand(state, "VETT+1", OPERAND_MEMORY, 0xABCD);
+    assert(Operands::readOperand(state, "VETT+1", OPERAND_MEMORY) == 0xABCD);
     assert(Operands::readOperand(state, "VETT", OPERAND_MEMORY) == 0x1111);
 }
 

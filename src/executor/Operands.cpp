@@ -6,6 +6,19 @@
 
 namespace
 {
+    int elementWidthForType(DataType type)
+    {
+        if (type == TYPE_DB)
+        {
+            return 1;
+        }
+        if (type == TYPE_DW)
+        {
+            return 2;
+        }
+        return 4;
+    }
+
     struct AddressTerm
     {
         std::string text;
@@ -60,7 +73,10 @@ namespace
             }
         }
         std::vector<AddressTerm> terms = splitAddressTerms(inner);
-        int total = 0;
+        int baseOffset = 0;
+        int indexSum = 0;
+        int registerSum = 0;
+        int elementWidth = 1;
         bool baseFound = false;
         bool baseIsByte = false;
         for (size_t index = 0; index < terms.size(); index = index + 1)
@@ -70,51 +86,37 @@ namespace
             {
                 continue;
             }
-            int contribution = 0;
-            bool handled = false;
+            int sign = 1;
+            if (terms[index].negative)
+            {
+                sign = -1;
+            }
             if (Registers::is16BitRegister(part))
             {
-                contribution = (int)Registers::read16(state, part);
-                handled = true;
+                registerSum = registerSum + sign * (int)Registers::read16(state, part);
+                continue;
             }
-            else if (Registers::is8BitRegister(part))
+            if (Registers::is8BitRegister(part))
             {
-                contribution = (int)Registers::read8(state, part);
-                handled = true;
+                registerSum = registerSum + sign * (int)Registers::read8(state, part);
+                continue;
             }
-            if (handled == false)
+            int number = 0;
+            if (Operands::parseNumber(part, number))
             {
-                int number = 0;
-                if (Operands::parseNumber(part, number))
-                {
-                    contribution = number;
-                    handled = true;
-                }
+                indexSum = indexSum + sign * number;
+                continue;
             }
-            if (handled == false)
+            int varIndex = 0;
+            if (Memory::findVariable(state, part, varIndex))
             {
-                int varIndex = 0;
-                if (Memory::findVariable(state, part, varIndex))
-                {
-                    contribution = state.variables[varIndex].offset;
-                    baseFound = true;
-                    baseIsByte = (state.variables[varIndex].type == TYPE_DB);
-                    handled = true;
-                }
-            }
-            if (handled)
-            {
-                if (terms[index].negative)
-                {
-                    total = total - contribution;
-                }
-                else
-                {
-                    total = total + contribution;
-                }
+                baseOffset = state.variables[varIndex].offset;
+                elementWidth = elementWidthForType(state.variables[varIndex].type);
+                baseIsByte = (state.variables[varIndex].type == TYPE_DB);
+                baseFound = true;
             }
         }
-        outOffset = total;
+        outOffset = baseOffset + indexSum * elementWidth + registerSum;
         outIsByte = baseIsByte;
         return baseFound;
     }

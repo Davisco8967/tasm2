@@ -40,6 +40,7 @@ int main()
 
     AppState state;
     initAppState(state);
+    Settings::load(state);
 
     bool keepRunning = true;
     while (keepRunning)
