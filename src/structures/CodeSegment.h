@@ -82,6 +82,8 @@ struct CodeSegment
     std::string labelName;
     bool isComment;
     std::string commentText;
+    int lineNumber;
+    std::string sourceText;
 };
 
 #endif

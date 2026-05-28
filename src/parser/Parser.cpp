@@ -351,6 +351,8 @@ static void parseCodeLine(ParseResult &result, const std::string &line, int line
         segment.labelName = labelName;
         segment.isComment = false;
         segment.commentText = "";
+        segment.lineNumber = lineNumber;
+        segment.sourceText = rawLine;
         result.codeLines.push_back(segment);
         return;
     }
@@ -411,6 +413,8 @@ static void parseCodeLine(ParseResult &result, const std::string &line, int line
     segment.labelName = labelName;
     segment.isComment = false;
     segment.commentText = "";
+    segment.lineNumber = lineNumber;
+    segment.sourceText = rawLine;
     result.codeLines.push_back(segment);
 }
 
@@ -460,6 +464,8 @@ ParseResult Parser::parseSource(const std::string &source)
                 segment.labelName = "";
                 segment.isComment = true;
                 segment.commentText = extractComment(rawLine);
+                segment.lineNumber = lineNumber;
+                segment.sourceText = rawLine;
                 result.codeLines.push_back(segment);
             }
             continue;

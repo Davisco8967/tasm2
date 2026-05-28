@@ -166,6 +166,18 @@ void test_parse_macro_expanded_in_code() {
     assert(intCount == 2);
 }
 
+void test_codeline_has_line_number() {
+    ParseResult result = Parser::parseSource(".code\nnop\nhlt\n");
+    bool foundHlt = false;
+    for (size_t index = 0; index < result.codeLines.size(); index = index + 1) {
+        if (result.codeLines[index].opcode == OP_HLT) {
+            foundHlt = true;
+            assert(result.codeLines[index].lineNumber == 3);
+        }
+    }
+    assert(foundHlt);
+}
+
 void test_registers_segment_roundtrip() {
     MachineState state;
     Registers::write16(state, "DS", 0x2000);
@@ -1686,6 +1698,7 @@ int main() {
     test_parse_standard_directives_no_errors();
     test_parse_unknown_directive_still_errors();
     test_parse_macro_expanded_in_code();
+    test_codeline_has_line_number();
     test_registers_segment_roundtrip();
     test_executor_atdata_into_ds();
     test_executor_push_pop_segment();
