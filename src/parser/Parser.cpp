@@ -576,5 +576,6 @@ ParseResult Parser::parseSource(const std::string &source)
         }
     }
 
+    Semantics::validate(result);
     return result;
 }

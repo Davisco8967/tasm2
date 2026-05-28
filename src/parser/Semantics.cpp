@@ -1,5 +1,7 @@
 #include "parser/Semantics.h"
 #include "parser/Tokens.h"
+#include "structures/CodeSegment.h"
+#include <vector>
 
 bool Semantics::parseSignedNumber(const std::string &token, long long &value)
 {
@@ -119,6 +121,148 @@ int Semantics::registerByteWidth(const std::string &registerName)
     return 0;
 }
 
+static bool startsWithText(const std::string &text, const std::string &prefix)
+{
+    if (text.size() < prefix.size())
+    {
+        return false;
+    }
+    return text.compare(0, prefix.size(), prefix) == 0;
+}
+
+static bool containsName(const std::vector<std::string> &names, const std::string &target)
+{
+    for (size_t index = 0; index < names.size(); index = index + 1)
+    {
+        if (names[index] == target)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static std::string baseSymbol(const std::string &operand)
+{
+    std::string work = Tokens::trim(operand);
+    std::string upperWork = Tokens::toUpper(work);
+    if (startsWithText(upperWork, "OFFSET "))
+    {
+        work = Tokens::trim(work.substr(7));
+    }
+    size_t bracket = work.find('[');
+    if (bracket != std::string::npos)
+    {
+        work = Tokens::trim(work.substr(0, bracket));
+    }
+    for (size_t index = 1; index < work.size(); index = index + 1)
+    {
+        if (work[index] == '+' || work[index] == '-')
+        {
+            work = work.substr(0, index);
+            break;
+        }
+    }
+    return Tokens::trim(work);
+}
+
+static bool isJumpOpcode(OpCode opcode)
+{
+    if (opcode == OP_JMP || opcode == OP_LOOP || opcode == OP_CALL)
+    {
+        return true;
+    }
+    if (opcode >= OP_JE && opcode <= OP_JNS)
+    {
+        return true;
+    }
+    return false;
+}
+
+static void addSemanticError(ParseResult &result, const CodeSegment &line,
+                             const std::string &message, ParseErrorType type)
+{
+    ParseError error;
+    error.lineNumber = line.lineNumber;
+    error.lineText = line.sourceText;
+    error.message = message;
+    error.type = type;
+    result.errors.push_back(error);
+}
+
+static void validateOperand(ParseResult &result, const CodeSegment &line,
+                            const std::string &operand, OperandType type,
+                            const std::vector<std::string> &variables,
+                            const std::vector<std::string> &labels)
+{
+    if (type == OPERAND_NONE)
+    {
+        return;
+    }
+    if (type == OPERAND_REGISTER)
+    {
+        return;
+    }
+    if (type == OPERAND_IMMEDIATE)
+    {
+        return;
+    }
+    std::string symbol = baseSymbol(operand);
+    if (symbol.empty())
+    {
+        return;
+    }
+    std::string upper = Tokens::toUpper(symbol);
+    if (upper == "@DATA" || upper == "@CODE" || upper == "@STACK")
+    {
+        return;
+    }
+    if (Tokens::isRegister(upper))
+    {
+        return;
+    }
+    long long numeric = 0;
+    if (Semantics::parseSignedNumber(symbol, numeric))
+    {
+        return;
+    }
+    if (isJumpOpcode(line.opcode))
+    {
+        if (containsName(labels, upper) == false)
+        {
+            addSemanticError(result, line, "Etichetta non definita: " + symbol, ERR_UNDEFINED_LABEL);
+        }
+        return;
+    }
+    if (containsName(variables, upper) == false)
+    {
+        addSemanticError(result, line, "Variabile o simbolo non dichiarato: " + symbol, ERR_UNDEFINED_SYMBOL);
+    }
+}
+
 void Semantics::validate(ParseResult &result)
 {
+    std::vector<std::string> variables;
+    for (size_t index = 0; index < result.dataLines.size(); index = index + 1)
+    {
+        variables.push_back(Tokens::toUpper(result.dataLines[index].name));
+    }
+    std::vector<std::string> labels;
+    for (size_t index = 0; index < result.codeLines.size(); index = index + 1)
+    {
+        if (result.codeLines[index].isLabel)
+        {
+            labels.push_back(Tokens::toUpper(result.codeLines[index].labelName));
+        }
+    }
+    for (size_t index = 0; index < result.codeLines.size(); index = index + 1)
+    {
+        const CodeSegment &line = result.codeLines[index];
+        if (line.isComment)
+        {
+            continue;
+        }
+        validateOperand(result, line, line.operand1, line.op1Type, variables, labels);
+        validateOperand(result, line, line.operand2, line.op2Type, variables, labels);
+    }
 }

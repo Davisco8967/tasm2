@@ -253,6 +253,46 @@ void test_overflow_data_array_element() {
     assert(hasErrorType(result, ERR_OVERFLOW));
 }
 
+void test_validate_undefined_variable() {
+    ParseResult result = Parser::parseSource(".code\nmov ax, foo\nhlt\n");
+    assert(hasErrorType(result, ERR_UNDEFINED_SYMBOL));
+}
+
+void test_validate_declared_variable_ok() {
+    ParseResult result = Parser::parseSource(".data\nfoo dw 1\n.code\nmov ax, foo\nhlt\n");
+    assert(hasErrorType(result, ERR_UNDEFINED_SYMBOL) == false);
+}
+
+void test_validate_undefined_label() {
+    ParseResult result = Parser::parseSource(".code\njmp nowhere\nhlt\n");
+    assert(hasErrorType(result, ERR_UNDEFINED_LABEL));
+}
+
+void test_validate_declared_label_ok() {
+    ParseResult result = Parser::parseSource(".code\nloop1:\njmp loop1\nhlt\n");
+    assert(hasErrorType(result, ERR_UNDEFINED_LABEL) == false);
+}
+
+void test_validate_segment_symbol_ok() {
+    ParseResult result = Parser::parseSource(".code\nmov ax, @data\nhlt\n");
+    assert(hasErrorType(result, ERR_UNDEFINED_SYMBOL) == false);
+}
+
+void test_validate_offset_variable_ok() {
+    ParseResult result = Parser::parseSource(".data\nmsg db \"x$\"\n.code\nmov dx, offset msg\nhlt\n");
+    assert(hasErrorType(result, ERR_UNDEFINED_SYMBOL) == false);
+}
+
+void test_validate_indexed_base_variable() {
+    ParseResult result = Parser::parseSource(".data\nv dw 1, 2\n.code\nmov ax, v[bx]\nhlt\n");
+    assert(hasErrorType(result, ERR_UNDEFINED_SYMBOL) == false);
+}
+
+void test_validate_array_arithmetic_ok() {
+    ParseResult result = Parser::parseSource(".data\nv dw 1, 2\n.code\nmov ax, v+1\nhlt\n");
+    assert(hasErrorType(result, ERR_UNDEFINED_SYMBOL) == false);
+}
+
 void test_registers_segment_roundtrip() {
     MachineState state;
     Registers::write16(state, "DS", 0x2000);
@@ -1784,6 +1824,14 @@ int main() {
     test_overflow_data_dw_too_big();
     test_overflow_data_negative_ok();
     test_overflow_data_array_element();
+    test_validate_undefined_variable();
+    test_validate_declared_variable_ok();
+    test_validate_undefined_label();
+    test_validate_declared_label_ok();
+    test_validate_segment_symbol_ok();
+    test_validate_offset_variable_ok();
+    test_validate_indexed_base_variable();
+    test_validate_array_arithmetic_ok();
     test_registers_segment_roundtrip();
     test_executor_atdata_into_ds();
     test_executor_push_pop_segment();
