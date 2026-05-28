@@ -1,5 +1,6 @@
 #include "ui/MenuBar.h"
 #include "app/Actions.h"
+#include "app/Settings.h"
 #include "filesystem/FileManager.h"
 #include <imgui/imgui.h>
 
@@ -25,12 +26,26 @@ void MenuBar::render(AppState &state)
         }
         if (ImGui::BeginMenu("Impostazioni"))
         {
+            bool settingsChanged = false;
+
             ImGui::TextUnformatted("Codifica valori");
             int encoding = (int)state.encoding;
-            ImGui::RadioButton("Esadecimale", &encoding, ENC_HEX);
-            ImGui::RadioButton("Decimale", &encoding, ENC_DEC);
-            ImGui::RadioButton("Binario", &encoding, ENC_BIN);
-            ImGui::RadioButton("Testo", &encoding, ENC_TEXT);
+            if (ImGui::RadioButton("Esadecimale", &encoding, ENC_HEX))
+            {
+                settingsChanged = true;
+            }
+            if (ImGui::RadioButton("Decimale", &encoding, ENC_DEC))
+            {
+                settingsChanged = true;
+            }
+            if (ImGui::RadioButton("Binario", &encoding, ENC_BIN))
+            {
+                settingsChanged = true;
+            }
+            if (ImGui::RadioButton("Testo", &encoding, ENC_TEXT))
+            {
+                settingsChanged = true;
+            }
             state.encoding = (ValueEncoding)encoding;
 
             ImGui::Separator();
@@ -41,7 +56,10 @@ void MenuBar::render(AppState &state)
                 step = 0.1f;
             }
             ImGui::SetNextItemWidth(160.0f);
-            ImGui::InputFloat("##autoPlaySpeed", &state.autoPlaySpeed, step, step, "%.1f");
+            if (ImGui::InputFloat("##autoPlaySpeed", &state.autoPlaySpeed, step, step, "%.1f"))
+            {
+                settingsChanged = true;
+            }
             if (state.autoPlaySpeed < 0.1f)
             {
                 state.autoPlaySpeed = 0.1f;
@@ -58,8 +76,14 @@ void MenuBar::render(AppState &state)
             {
                 registerMode = 1;
             }
-            ImGui::RadioButton("Intero (16-bit)", &registerMode, 0);
-            ImGui::RadioButton("High e Low (XH/XL)", &registerMode, 1);
+            if (ImGui::RadioButton("Intero (16-bit)", &registerMode, 0))
+            {
+                settingsChanged = true;
+            }
+            if (ImGui::RadioButton("High e Low (XH/XL)", &registerMode, 1))
+            {
+                settingsChanged = true;
+            }
             if (registerMode == 1)
             {
                 state.splitMainRegisters = true;
@@ -68,6 +92,50 @@ void MenuBar::render(AppState &state)
             {
                 state.splitMainRegisters = false;
             }
+
+            ImGui::Separator();
+            ImGui::TextUnformatted("Tema");
+            int themeValue = 0;
+            if (state.themeMode == THEME_LIGHT)
+            {
+                themeValue = 1;
+            }
+            if (ImGui::RadioButton("Tema scuro", &themeValue, 0))
+            {
+                settingsChanged = true;
+            }
+            if (ImGui::RadioButton("Tema chiaro", &themeValue, 1))
+            {
+                settingsChanged = true;
+            }
+            if (themeValue == 1)
+            {
+                state.themeMode = THEME_LIGHT;
+            }
+            else
+            {
+                state.themeMode = THEME_DARK;
+            }
+
+            ImGui::Separator();
+            ImGui::TextUnformatted("Colore di accento");
+            float accentColor[3];
+            accentColor[0] = state.accentR;
+            accentColor[1] = state.accentG;
+            accentColor[2] = state.accentB;
+            if (ImGui::ColorEdit3("##accentColor", accentColor))
+            {
+                state.accentR = accentColor[0];
+                state.accentG = accentColor[1];
+                state.accentB = accentColor[2];
+                settingsChanged = true;
+            }
+
+            if (settingsChanged)
+            {
+                Settings::save(state);
+            }
+
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Aiuto"))
