@@ -162,13 +162,9 @@ namespace
         {
             return Registers::is8BitRegister(operand);
         }
-        if (type == OPERAND_MEMORY)
+        if (type == OPERAND_MEMORY || type == OPERAND_INDEXED)
         {
-            int index = 0;
-            if (Memory::findVariable(state, operand, index))
-            {
-                return state.variables[index].type == TYPE_DB;
-            }
+            return Operands::memoryOperandIsByte(state, operand);
         }
         return false;
     }

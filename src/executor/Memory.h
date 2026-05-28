@@ -17,6 +17,8 @@ namespace Memory
     void writeVarByte(MachineState &state, const std::string &name, uint8_t value);
     uint16_t readWordAtOffset(const MachineState &state, int offset);
     void writeWordAtOffset(MachineState &state, int offset, uint16_t value);
+    uint8_t readByteAtOffset(const MachineState &state, int offset);
+    void writeByteAtOffset(MachineState &state, int offset, uint8_t value);
 }
 
 #endif

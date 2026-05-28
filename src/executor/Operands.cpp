@@ -6,71 +6,126 @@
 
 namespace
 {
-    std::vector<std::string> splitByPlus(const std::string &text)
+    struct AddressTerm
     {
-        std::vector<std::string> parts;
+        std::string text;
+        bool negative;
+    };
+
+    std::vector<AddressTerm> splitAddressTerms(const std::string &text)
+    {
+        std::vector<AddressTerm> terms;
         std::string current;
+        bool negative = false;
         for (size_t index = 0; index < text.size(); index = index + 1)
         {
-            if (text[index] == '+')
+            char symbol = text[index];
+            if (symbol == '+' || symbol == '-')
             {
-                parts.push_back(Tokens::trim(current));
+                AddressTerm term;
+                term.text = Tokens::trim(current);
+                term.negative = negative;
+                terms.push_back(term);
                 current = "";
+                negative = (symbol == '-');
             }
             else
             {
-                current += text[index];
+                current += symbol;
             }
         }
-        parts.push_back(Tokens::trim(current));
-        return parts;
+        AddressTerm last;
+        last.text = Tokens::trim(current);
+        last.negative = negative;
+        terms.push_back(last);
+        return terms;
     }
 
-    int effectiveOffset(const MachineState &state, const std::string &operand)
+    bool resolveDataOperand(const MachineState &state, const std::string &operand, int &outOffset, bool &outIsByte)
     {
-        std::string inner = operand;
+        std::string inner = Tokens::trim(operand);
         size_t open = inner.find('[');
         size_t close = inner.find(']');
         if (open != std::string::npos && close != std::string::npos && close > open)
         {
-            inner = inner.substr(open + 1, close - open - 1);
+            std::string before = Tokens::trim(inner.substr(0, open));
+            std::string bracket = inner.substr(open + 1, close - open - 1);
+            if (before.empty())
+            {
+                inner = bracket;
+            }
+            else
+            {
+                inner = before + "+" + bracket;
+            }
         }
-        std::vector<std::string> parts = splitByPlus(inner);
+        std::vector<AddressTerm> terms = splitAddressTerms(inner);
         int total = 0;
-        for (size_t index = 0; index < parts.size(); index = index + 1)
+        bool baseFound = false;
+        bool baseIsByte = false;
+        for (size_t index = 0; index < terms.size(); index = index + 1)
         {
-            std::string part = parts[index];
+            std::string part = terms[index].text;
             if (part.empty())
             {
                 continue;
             }
+            int contribution = 0;
+            bool handled = false;
             if (Registers::is16BitRegister(part))
             {
-                total = total + (int)Registers::read16(state, part);
+                contribution = (int)Registers::read16(state, part);
+                handled = true;
             }
             else if (Registers::is8BitRegister(part))
             {
-                total = total + (int)Registers::read8(state, part);
+                contribution = (int)Registers::read8(state, part);
+                handled = true;
             }
-            else
+            if (handled == false)
             {
                 int number = 0;
                 if (Operands::parseNumber(part, number))
                 {
-                    total = total + number;
+                    contribution = number;
+                    handled = true;
+                }
+            }
+            if (handled == false)
+            {
+                int varIndex = 0;
+                if (Memory::findVariable(state, part, varIndex))
+                {
+                    contribution = state.variables[varIndex].offset;
+                    baseFound = true;
+                    baseIsByte = (state.variables[varIndex].type == TYPE_DB);
+                    handled = true;
+                }
+            }
+            if (handled)
+            {
+                if (terms[index].negative)
+                {
+                    total = total - contribution;
                 }
                 else
                 {
-                    int varIndex = 0;
-                    if (Memory::findVariable(state, part, varIndex))
-                    {
-                        total = total + state.variables[varIndex].offset;
-                    }
+                    total = total + contribution;
                 }
             }
         }
-        return total;
+        outOffset = total;
+        outIsByte = baseIsByte;
+        return baseFound;
     }
+}
+
+bool Operands::memoryOperandIsByte(const MachineState &state, const std::string &operand)
+{
+    int offset = 0;
+    bool isByte = false;
+    resolveDataOperand(state, operand, offset, isByte);
+    return isByte;
 }
 
 bool Operands::parseNumber(const std::string &token, int &outValue)
@@ -209,22 +264,15 @@ int Operands::readOperand(const MachineState &state, const std::string &operand,
         Operands::parseNumber(operand, value);
         return value;
     }
-    if (type == OPERAND_MEMORY)
+    if (type == OPERAND_MEMORY || type == OPERAND_INDEXED)
     {
-        int index = 0;
-        if (Memory::findVariable(state, operand, index))
+        int offset = 0;
+        bool isByte = false;
+        resolveDataOperand(state, operand, offset, isByte);
+        if (isByte)
         {
-            if (state.variables[index].type == TYPE_DB)
-            {
-                return (int)Memory::readVarByte(state, operand);
-            }
-            return (int)Memory::readVarWord(state, operand);
+            return (int)Memory::readByteAtOffset(state, offset);
         }
-        return 0;
-    }
-    if (type == OPERAND_INDEXED)
-    {
-        int offset = effectiveOffset(state, operand);
         return (int)Memory::readWordAtOffset(state, offset);
     }
     return 0;
@@ -244,26 +292,19 @@ void Operands::writeOperand(MachineState &state, const std::string &operand, Ope
         }
         return;
     }
-    if (type == OPERAND_MEMORY)
+    if (type == OPERAND_MEMORY || type == OPERAND_INDEXED)
     {
-        int index = 0;
-        if (Memory::findVariable(state, operand, index))
+        int offset = 0;
+        bool isByte = false;
+        resolveDataOperand(state, operand, offset, isByte);
+        if (isByte)
         {
-            if (state.variables[index].type == TYPE_DB)
-            {
-                Memory::writeVarByte(state, operand, (uint8_t)(value & 0xFF));
-            }
-            else
-            {
-                Memory::writeVarWord(state, operand, (uint16_t)(value & 0xFFFF));
-            }
+            Memory::writeByteAtOffset(state, offset, (uint8_t)(value & 0xFF));
         }
-        return;
-    }
-    if (type == OPERAND_INDEXED)
-    {
-        int offset = effectiveOffset(state, operand);
-        Memory::writeWordAtOffset(state, offset, (uint16_t)(value & 0xFFFF));
+        else
+        {
+            Memory::writeWordAtOffset(state, offset, (uint16_t)(value & 0xFFFF));
+        }
         return;
     }
 }

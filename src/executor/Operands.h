@@ -8,6 +8,7 @@
 namespace Operands
 {
     bool parseNumber(const std::string &token, int &outValue);
+    bool memoryOperandIsByte(const MachineState &state, const std::string &operand);
     int readOperand(const MachineState &state, const std::string &operand, OperandType type);
     void writeOperand(MachineState &state, const std::string &operand, OperandType type, int value);
 }

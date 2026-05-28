@@ -153,3 +153,34 @@ void Memory::writeWordAtOffset(MachineState &state, int offset, uint16_t value)
         var.bytes[start + 1] = (uint8_t)((value >> 8) & 0x00FF);
     }
 }
+
+uint8_t Memory::readByteAtOffset(const MachineState &state, int offset)
+{
+    int index = 0;
+    if (findVariableByOffset(state, offset, index) == false)
+    {
+        return 0;
+    }
+    const Variable &var = state.variables[index];
+    int start = offset - var.offset;
+    if (start >= 0 && start < (int)var.bytes.size())
+    {
+        return var.bytes[start];
+    }
+    return 0;
+}
+
+void Memory::writeByteAtOffset(MachineState &state, int offset, uint8_t value)
+{
+    int index = 0;
+    if (findVariableByOffset(state, offset, index) == false)
+    {
+        return;
+    }
+    Variable &var = state.variables[index];
+    int start = offset - var.offset;
+    if (start >= 0 && start < (int)var.bytes.size())
+    {
+        var.bytes[start] = value;
+    }
+}

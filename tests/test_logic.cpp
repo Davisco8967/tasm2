@@ -968,6 +968,50 @@ void test_operands_read_write_memory() {
     assert(Operands::readOperand(state, "num", OPERAND_MEMORY) == 0x0102);
 }
 
+void test_operands_word_array_arithmetic() {
+    MachineState state;
+    Variable vett;
+    vett.name = "VETT";
+    vett.offset = 0;
+    vett.type = TYPE_DW;
+    vett.bytes.clear();
+    vett.bytes.push_back(0x11);
+    vett.bytes.push_back(0x11);
+    vett.bytes.push_back(0x22);
+    vett.bytes.push_back(0x22);
+    vett.bytes.push_back(0x33);
+    vett.bytes.push_back(0x33);
+    state.variables.push_back(vett);
+
+    assert(Operands::readOperand(state, "VETT", OPERAND_MEMORY) == 0x1111);
+    assert(Operands::readOperand(state, "VETT+2", OPERAND_MEMORY) == 0x2222);
+    assert(Operands::readOperand(state, "[VETT+4]", OPERAND_INDEXED) == 0x3333);
+
+    Operands::writeOperand(state, "VETT+2", OPERAND_MEMORY, 0xABCD);
+    assert(Operands::readOperand(state, "VETT+2", OPERAND_MEMORY) == 0xABCD);
+    assert(Operands::readOperand(state, "VETT", OPERAND_MEMORY) == 0x1111);
+}
+
+void test_operands_byte_array_arithmetic() {
+    MachineState state;
+    Variable buffer;
+    buffer.name = "BUF";
+    buffer.offset = 10;
+    buffer.type = TYPE_DB;
+    buffer.bytes.clear();
+    buffer.bytes.push_back(0x0A);
+    buffer.bytes.push_back(0x0B);
+    buffer.bytes.push_back(0x0C);
+    state.variables.push_back(buffer);
+
+    assert(Operands::readOperand(state, "BUF", OPERAND_MEMORY) == 0x0A);
+    assert(Operands::readOperand(state, "BUF+1", OPERAND_MEMORY) == 0x0B);
+    assert(Operands::readOperand(state, "BUF+2", OPERAND_MEMORY) == 0x0C);
+
+    Operands::writeOperand(state, "BUF+1", OPERAND_MEMORY, 0x77);
+    assert(Operands::readOperand(state, "BUF+1", OPERAND_MEMORY) == 0x77);
+}
+
 void test_executor_init_loads_variables() {
     ParseResult result = Parser::parseSource(
         ".data\n"
@@ -1599,6 +1643,8 @@ int main() {
     test_operands_read_immediate();
     test_operands_write_register();
     test_operands_read_write_memory();
+    test_operands_word_array_arithmetic();
+    test_operands_byte_array_arithmetic();
     test_executor_init_loads_variables();
     test_executor_init_state_defaults();
     test_executor_init_labels();
