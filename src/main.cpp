@@ -4,6 +4,7 @@
 #include <GLFW/glfw3.h>
 
 #include <app/AppState.h>
+#include <app/Settings.h>
 #include <app/Actions.h>
 #include <ui/MenuBar.h>
 #include <ui/WelcomeScreen.h>
@@ -91,6 +92,7 @@ int main()
 
         if (state.confirmedQuit)
         {
+            Settings::save(state);
             keepRunning = false;
         }
     }

@@ -1,4 +1,5 @@
 #include "app/AppState.h"
+#include "app/Settings.h"
 
 void initAppState(AppState &state)
 {
@@ -30,4 +31,5 @@ void initAppState(AppState &state)
     state.accentG = 0.59f;
     state.accentB = 0.98f;
     state.showCreditsWindow = false;
+    Settings::load(state);
 }
