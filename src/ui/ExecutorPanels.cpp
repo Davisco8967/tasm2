@@ -167,32 +167,44 @@ void ExecutorPanels::renderVariables(AppState &state, const MachineState &machin
         ImGui::TextUnformatted("(nessuna variabile)");
         return;
     }
-    if (ImGui::BeginTable("Variables", 3, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg))
+    std::vector<std::vector<std::string>> allElements;
+    size_t maxElements = 1;
+    for (size_t index = 0; index < machine.variables.size(); index = index + 1)
+    {
+        std::vector<std::string> elements = DataView::formatVariableElements(machine.variables[index], state.encoding);
+        if (elements.size() > maxElements)
+        {
+            maxElements = elements.size();
+        }
+        allElements.push_back(elements);
+    }
+
+    int columnCount = 2 + (int)maxElements;
+    ImGuiTableFlags tableFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_SizingFixedFit;
+    if (ImGui::BeginTable("Variables", columnCount, tableFlags))
     {
         ImGui::TableSetupColumn("Nome");
         ImGui::TableSetupColumn("Tipo");
-        ImGui::TableSetupColumn("Valore");
+        for (size_t elementIndex = 0; elementIndex < maxElements; elementIndex = elementIndex + 1)
+        {
+            std::string header = "[" + std::to_string(elementIndex) + "]";
+            ImGui::TableSetupColumn(header.c_str());
+        }
         ImGui::TableHeadersRow();
         for (size_t index = 0; index < machine.variables.size(); index = index + 1)
         {
             const Variable &variable = machine.variables[index];
-            std::vector<std::string> elements = DataView::formatVariableElements(variable, state.encoding);
-            std::string joined;
-            for (size_t elementIndex = 0; elementIndex < elements.size(); elementIndex = elementIndex + 1)
-            {
-                if (elementIndex > 0)
-                {
-                    joined = joined + " ";
-                }
-                joined = joined + elements[elementIndex];
-            }
+            const std::vector<std::string> &elements = allElements[index];
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::TextUnformatted(variable.name.c_str());
             ImGui::TableSetColumnIndex(1);
             ImGui::TextUnformatted(DataView::dataTypeName(variable.type).c_str());
-            ImGui::TableSetColumnIndex(2);
-            ImGui::TextUnformatted(joined.c_str());
+            for (size_t elementIndex = 0; elementIndex < elements.size(); elementIndex = elementIndex + 1)
+            {
+                ImGui::TableSetColumnIndex(2 + (int)elementIndex);
+                ImGui::TextUnformatted(elements[elementIndex].c_str());
+            }
         }
         ImGui::EndTable();
     }
