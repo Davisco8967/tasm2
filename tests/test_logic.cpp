@@ -1012,6 +1012,50 @@ void test_operands_byte_array_arithmetic() {
     assert(Operands::readOperand(state, "BUF+1", OPERAND_MEMORY) == 0x77);
 }
 
+void test_executor_mov_to_array_element() {
+    ParseResult result = Parser::parseSource(
+        ".data\n"
+        "VET DW 1111h, 2222h, 3333h\n"
+        ".code\n"
+        "MOV AX, 5\n"
+        "MOV VET+1, AX\n"
+        "HLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    Executor::step(ctx);
+    Executor::step(ctx);
+    const MachineState &state = Executor::current(ctx);
+    int idx = 0;
+    assert(Memory::findVariable(state, "VET", idx) == true);
+    const Variable &vett = state.variables[idx];
+    int element0 = (int)vett.bytes[0] | ((int)vett.bytes[1] << 8);
+    int element1 = (int)vett.bytes[2] | ((int)vett.bytes[3] << 8);
+    assert(element0 == 0x1111);
+    assert(element1 == 5);
+}
+
+void test_executor_mov_to_array_element_uninit() {
+    ParseResult result = Parser::parseSource(
+        ".data\n"
+        "VET DW 5, 0\n"
+        ".code\n"
+        "MOV AX, 5\n"
+        "MOV VET+1, AX\n"
+        "HLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    Executor::step(ctx);
+    Executor::step(ctx);
+    const MachineState &state = Executor::current(ctx);
+    int idx = 0;
+    assert(Memory::findVariable(state, "VET", idx) == true);
+    const Variable &vett = state.variables[idx];
+    int element0 = (int)vett.bytes[0] | ((int)vett.bytes[1] << 8);
+    int element1 = (int)vett.bytes[2] | ((int)vett.bytes[3] << 8);
+    assert(element0 == 5);
+    assert(element1 == 5);
+}
+
 void test_executor_init_loads_variables() {
     ParseResult result = Parser::parseSource(
         ".data\n"
@@ -1645,6 +1689,8 @@ int main() {
     test_operands_read_write_memory();
     test_operands_word_array_arithmetic();
     test_operands_byte_array_arithmetic();
+    test_executor_mov_to_array_element();
+    test_executor_mov_to_array_element_uninit();
     test_executor_init_loads_variables();
     test_executor_init_state_defaults();
     test_executor_init_labels();
