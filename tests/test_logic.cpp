@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include "app/AppState.h"
+#include "app/Settings.h"
 #include "filesystem/FileManager.h"
 #include "app/Actions.h"
 #include "parser/Tokens.h"
@@ -1500,8 +1501,46 @@ void test_executor_stepback_restores_memory() {
     assert(Memory::readVarWord(Executor::current(ctx), "num") == 0);
 }
 
+void test_settings_round_trip() {
+    AppState original;
+    initAppState(original);
+    original.themeMode = THEME_LIGHT;
+    original.accentR = 0.10f;
+    original.accentG = 0.20f;
+    original.accentB = 0.30f;
+    original.encoding = ENC_BIN;
+    original.autoPlaySpeed = 7.5f;
+    original.splitMainRegisters = true;
+
+    std::string text = Settings::serialize(original);
+
+    AppState restored;
+    initAppState(restored);
+    Settings::deserialize(restored, text);
+
+    assert(restored.themeMode == THEME_LIGHT);
+    assert(restored.encoding == ENC_BIN);
+    assert(restored.splitMainRegisters == true);
+    assert(std::fabs(restored.accentR - 0.10f) < 0.001f);
+    assert(std::fabs(restored.accentG - 0.20f) < 0.001f);
+    assert(std::fabs(restored.accentB - 0.30f) < 0.001f);
+    assert(std::fabs(restored.autoPlaySpeed - 7.5f) < 0.001f);
+}
+
+void test_settings_malformed_ignored() {
+    AppState state;
+    initAppState(state);
+    std::string text = "garbage line\nthemeMode=1\n=bad\nnokeyvalue\naccentR=0.42\n";
+    Settings::deserialize(state, text);
+
+    assert(state.themeMode == THEME_LIGHT);
+    assert(std::fabs(state.accentR - 0.42f) < 0.001f);
+}
+
 int main() {
     test_initAppState_defaults();
+    test_settings_round_trip();
+    test_settings_malformed_ignored();
     test_appScreen_hasExecutor();
     test_valueformat_byte_hex();
     test_valueformat_word_hex();

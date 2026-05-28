@@ -36,6 +36,7 @@ add_executable(tasm2_tests
     src/ui/ValueFormat.cpp
     src/ui/DataView.cpp
     src/app/AppState.cpp
+    src/app/Settings.cpp
     src/filesystem/FileManager.cpp
     src/app/Actions.cpp
     src/parser/Tokens.cpp
