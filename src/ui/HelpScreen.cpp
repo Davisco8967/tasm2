@@ -15,16 +15,75 @@ void HelpScreen::render(AppState &state)
     bool open = true;
     ImGui::Begin("Aiuto", &open);
 
-    ImGui::TextWrapped("TASM2 IDE - Guida all'uso");
+    ImGui::TextUnformatted("TASM2 IDE - Guida all'uso");
     ImGui::Separator();
-    ImGui::TextWrapped("Editor: scrivi il codice Assembly 8086 nel pannello a sinistra. Il numero di una riga diventa rosso quando quella riga contiene un errore di sintassi.");
-    ImGui::TextWrapped("Sidebar: mentre digiti, nel pannello a destra compaiono i suggerimenti relativi a istruzioni, registri e direttive sotto il cursore.");
-    ImGui::TextWrapped("Esegui: il pulsante ESEGUI in basso a destra apre la schermata dell'esecutore.");
-    ImGui::TextWrapped("File: dal menu File puoi creare, aprire e salvare i file. Scorciatoie: Ctrl+N nuovo, Ctrl+O apri, Ctrl+S salva.");
-    ImGui::TextWrapped("Tema: dal menu Impostazioni puoi scegliere tra tema chiaro e scuro e personalizzare il colore di accento. Le preferenze vengono salvate e riapplicate al riavvio.");
-    ImGui::TextWrapped("Scorciatoie globali: Ctrl+N, Ctrl+O e Ctrl+S funzionano in qualsiasi schermata, anche mentre scrivi nell'editor.");
-    ImGui::TextWrapped("Esecutore: usa la freccia destra per avanzare di un'istruzione, la freccia sinistra per tornare indietro e la barra spaziatrice per avviare o mettere in pausa l'esecuzione automatica.");
-    ImGui::Separator();
+    ImGui::Spacing();
+
+    if (ImGui::CollapsingHeader("Per iniziare", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        ImGui::BulletText("Editor: scrivi il codice Assembly 8086 nel pannello a sinistra.");
+        ImGui::Indent();
+        ImGui::TextWrapped("Il numero di una riga diventa rosso quando quella riga contiene un errore.");
+        ImGui::Unindent();
+        ImGui::BulletText("Sidebar: mentre digiti compaiono i suggerimenti su istruzioni, registri e direttive.");
+        ImGui::BulletText("Esegui: il pulsante ESEGUI apre la schermata dell'esecutore.");
+        ImGui::BulletText("File: Ctrl+N nuovo, Ctrl+O apri, Ctrl+S salva (attivi in ogni schermata).");
+        ImGui::BulletText("Tema: dal menu Impostazioni scegli chiaro/scuro e il colore di accento.");
+        ImGui::BulletText("Esecutore: freccia destra avanza, freccia sinistra torna indietro, barra spaziatrice avvia/pausa.");
+    }
+
+    if (ImGui::CollapsingHeader("Tipi di dato"))
+    {
+        ImGui::TextWrapped("Le variabili si dichiarano nel segmento .data con una direttiva di tipo.");
+        ImGui::Spacing();
+        ImGui::BulletText("DB - Define Byte: dato a 8 bit (intervallo -128..255).");
+        ImGui::Indent();
+        ImGui::TextUnformatted("Esempio:  eta db 25");
+        ImGui::Unindent();
+        ImGui::BulletText("DW - Define Word: dato a 16 bit (intervallo -32768..65535).");
+        ImGui::Indent();
+        ImGui::TextUnformatted("Esempio:  totale dw 1000");
+        ImGui::Unindent();
+        ImGui::BulletText("DD - Define Doubleword: dato a 32 bit.");
+        ImGui::Indent();
+        ImGui::TextUnformatted("Esempio:  grande dd 100000");
+        ImGui::Unindent();
+        ImGui::BulletText("Array: piu' valori separati da virgola.");
+        ImGui::Indent();
+        ImGui::TextUnformatted("Esempio:  vett db 10, 20, 30");
+        ImGui::Unindent();
+        ImGui::BulletText("DUP: ripete un valore iniziale piu' volte.");
+        ImGui::Indent();
+        ImGui::TextUnformatted("Esempio:  buffer db 5 DUP(0)   ; cinque byte a zero");
+        ImGui::Unindent();
+        ImGui::Spacing();
+        ImGui::TextWrapped("Un valore che supera l'intervallo del tipo viene segnalato come errore di overflow.");
+    }
+
+    if (ImGui::CollapsingHeader("Macro"))
+    {
+        ImGui::TextWrapped("Una macro e' un blocco di codice riusabile, espanso testualmente a ogni chiamata.");
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Definizione:");
+        ImGui::Indent();
+        ImGui::TextUnformatted("NOME MACRO parametro1, parametro2");
+        ImGui::TextUnformatted("    ... istruzioni ...");
+        ImGui::TextUnformatted("ENDM");
+        ImGui::Unindent();
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Esempio:");
+        ImGui::Indent();
+        ImGui::TextUnformatted("stampa MACRO testo");
+        ImGui::TextUnformatted("    mov dx, offset testo");
+        ImGui::TextUnformatted("    mov ah, 09h");
+        ImGui::TextUnformatted("    int 21h");
+        ImGui::TextUnformatted("ENDM");
+        ImGui::TextUnformatted("stampa messaggio   ; chiamata: testo viene sostituito con messaggio");
+        ImGui::Unindent();
+        ImGui::Spacing();
+        ImGui::BulletText("I parametri sono posizionali e sostituiti come parole intere.");
+        ImGui::BulletText("Le macro possono essere annidate (fino a 50 livelli di profondita').");
+    }
 
     if (ImGui::CollapsingHeader("Riferimento istruzioni"))
     {
@@ -67,9 +126,8 @@ void HelpScreen::renderCredits(AppState &state)
         ImGui::TextUnformatted("Simulatore ed editor Assembly 8086");
         ImGui::Spacing();
         ImGui::TextUnformatted("Autori:");
-        ImGui::BulletText("Autore 1");
-        ImGui::BulletText("Autore 2");
-        ImGui::BulletText("Autore 3");
+        ImGui::BulletText("Earl Denver Balitaan Manalili");
+        ImGui::BulletText("Davide Scozzi");
         ImGui::Spacing();
         if (ImGui::Button("Chiudi"))
         {
