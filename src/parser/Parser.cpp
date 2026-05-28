@@ -1,6 +1,7 @@
 #include "parser/Parser.h"
 #include "parser/Tokens.h"
 #include "parser/Macros.h"
+#include "parser/Semantics.h"
 
 enum ParseSection
 {
@@ -201,6 +202,34 @@ static bool isIgnorableDirective(const std::string &withoutComment)
     return matchesAny(second, secondList, secondCount);
 }
 
+static void checkDataValueOverflow(ParseResult &result, const std::string &valueToken,
+                                   DataType dataType, int lineNumber, const std::string &rawLine)
+{
+    std::string trimmed = Tokens::trim(valueToken);
+    if (trimmed.empty())
+    {
+        return;
+    }
+    if (trimmed == "?")
+    {
+        return;
+    }
+    if (Tokens::classifyValue(trimmed) == VALUE_STRING)
+    {
+        return;
+    }
+    long long value = 0;
+    bool ok = Semantics::parseSignedNumber(trimmed, value);
+    if (ok == false)
+    {
+        return;
+    }
+    if (Semantics::fitsInType(value, dataType) == false)
+    {
+        addError(result, lineNumber, rawLine, "Valore fuori range per il tipo: " + trimmed, ERR_OVERFLOW);
+    }
+}
+
 static void parseDataLine(ParseResult &result, const std::string &line, int lineNumber,
                           const std::string &rawLine)
 {
@@ -291,6 +320,7 @@ static void parseDataLine(ParseResult &result, const std::string &line, int line
         segment.dupCount = (int)countValue;
         segment.dupValue = dupValue;
         segment.kind = Tokens::classifyValue(dupValue);
+        checkDataValueOverflow(result, dupValue, dataType, lineNumber, rawLine);
         result.dataLines.push_back(segment);
         return;
     }
@@ -314,12 +344,17 @@ static void parseDataLine(ParseResult &result, const std::string &line, int line
         segment.isArray = true;
         segment.elements = elements;
         segment.kind = Tokens::classifyValue(elements[0]);
+        for (size_t elementIndex = 0; elementIndex < elements.size(); elementIndex = elementIndex + 1)
+        {
+            checkDataValueOverflow(result, elements[elementIndex], dataType, lineNumber, rawLine);
+        }
         result.dataLines.push_back(segment);
         return;
     }
 
     segment.initValue = rest;
     segment.kind = Tokens::classifyValue(rest);
+    checkDataValueOverflow(result, rest, dataType, lineNumber, rawLine);
     result.dataLines.push_back(segment);
 }
 

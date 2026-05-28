@@ -219,6 +219,40 @@ void test_semantics_register_width() {
     assert(Semantics::registerByteWidth("foo") == 0);
 }
 
+static bool hasErrorType(const ParseResult &result, ParseErrorType type) {
+    for (size_t index = 0; index < result.errors.size(); index = index + 1) {
+        if (result.errors[index].type == type) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void test_overflow_data_db_too_big() {
+    ParseResult result = Parser::parseSource(".data\nb db 300\n.code\nhlt\n");
+    assert(hasErrorType(result, ERR_OVERFLOW));
+}
+
+void test_overflow_data_db_ok() {
+    ParseResult result = Parser::parseSource(".data\nb db 255\n.code\nhlt\n");
+    assert(hasErrorType(result, ERR_OVERFLOW) == false);
+}
+
+void test_overflow_data_dw_too_big() {
+    ParseResult result = Parser::parseSource(".data\nw dw 70000\n.code\nhlt\n");
+    assert(hasErrorType(result, ERR_OVERFLOW));
+}
+
+void test_overflow_data_negative_ok() {
+    ParseResult result = Parser::parseSource(".data\nb db -128\n.code\nhlt\n");
+    assert(hasErrorType(result, ERR_OVERFLOW) == false);
+}
+
+void test_overflow_data_array_element() {
+    ParseResult result = Parser::parseSource(".data\nv db 1, 2, 300\n.code\nhlt\n");
+    assert(hasErrorType(result, ERR_OVERFLOW));
+}
+
 void test_registers_segment_roundtrip() {
     MachineState state;
     Registers::write16(state, "DS", 0x2000);
@@ -1745,6 +1779,11 @@ int main() {
     test_semantics_parse_rejects_symbol();
     test_semantics_fits_in_type();
     test_semantics_register_width();
+    test_overflow_data_db_too_big();
+    test_overflow_data_db_ok();
+    test_overflow_data_dw_too_big();
+    test_overflow_data_negative_ok();
+    test_overflow_data_array_element();
     test_registers_segment_roundtrip();
     test_executor_atdata_into_ds();
     test_executor_push_pop_segment();
