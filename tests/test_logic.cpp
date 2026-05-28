@@ -1056,6 +1056,30 @@ void test_executor_mov_to_array_element_uninit() {
     assert(element1 == 5);
 }
 
+void test_executor_mov_to_array_element_multi() {
+    ParseResult result = Parser::parseSource(
+        ".data\n"
+        "VET DW 5, 7, 3, 4, 3\n"
+        ".code\n"
+        "MOV AX, 5\n"
+        "MOV VET+1, AX\n"
+        "HLT\n");
+    ExecutionContext ctx;
+    Executor::init(ctx, result);
+    Executor::step(ctx);
+    Executor::step(ctx);
+    const MachineState &state = Executor::current(ctx);
+    int idx = 0;
+    assert(Memory::findVariable(state, "VET", idx) == true);
+    const Variable &vett = state.variables[idx];
+    int element0 = (int)vett.bytes[0] | ((int)vett.bytes[1] << 8);
+    int element1 = (int)vett.bytes[2] | ((int)vett.bytes[3] << 8);
+    int element2 = (int)vett.bytes[4] | ((int)vett.bytes[5] << 8);
+    assert(element0 == 5);
+    assert(element1 == 5);
+    assert(element2 == 3);
+}
+
 void test_executor_init_loads_variables() {
     ParseResult result = Parser::parseSource(
         ".data\n"
@@ -1691,6 +1715,7 @@ int main() {
     test_operands_byte_array_arithmetic();
     test_executor_mov_to_array_element();
     test_executor_mov_to_array_element_uninit();
+    test_executor_mov_to_array_element_multi();
     test_executor_init_loads_variables();
     test_executor_init_state_defaults();
     test_executor_init_labels();
