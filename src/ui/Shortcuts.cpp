@@ -7,10 +7,7 @@
 void Shortcuts::handle(AppState &state)
 {
     ImGuiIO &io = ImGui::GetIO();
-    if (io.WantTextInput)
-    {
-        return;
-    }
+
     if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_N))
     {
         Actions::requestNew(state);
@@ -23,15 +20,12 @@ void Shortcuts::handle(AppState &state)
     {
         FileManager::saveFile(state);
     }
-    if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C))
+
+    if (io.WantTextInput)
     {
+        return;
     }
-    if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_V))
-    {
-    }
-    if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_X))
-    {
-    }
+
     if (state.currentScreen == SCREEN_EXECUTOR && state.execCtx.history.empty() == false)
     {
         if (ImGui::IsKeyPressed(ImGuiKey_RightArrow))
