@@ -21,6 +21,9 @@ void HelpScreen::render(AppState &state)
     ImGui::TextWrapped("Sidebar: mentre digiti, nel pannello a destra compaiono i suggerimenti relativi a istruzioni, registri e direttive sotto il cursore.");
     ImGui::TextWrapped("Esegui: il pulsante ESEGUI in basso a destra apre la schermata dell'esecutore.");
     ImGui::TextWrapped("File: dal menu File puoi creare, aprire e salvare i file. Scorciatoie: Ctrl+N nuovo, Ctrl+O apri, Ctrl+S salva.");
+    ImGui::TextWrapped("Tema: dal menu Impostazioni puoi scegliere tra tema chiaro e scuro e personalizzare il colore di accento. Le preferenze vengono salvate e riapplicate al riavvio.");
+    ImGui::TextWrapped("Scorciatoie globali: Ctrl+N, Ctrl+O e Ctrl+S funzionano in qualsiasi schermata, anche mentre scrivi nell'editor.");
+    ImGui::TextWrapped("Esecutore: usa la freccia destra per avanzare di un'istruzione, la freccia sinistra per tornare indietro e la barra spaziatrice per avviare o mettere in pausa l'esecuzione automatica.");
     ImGui::Separator();
 
     if (ImGui::CollapsingHeader("Riferimento istruzioni"))
