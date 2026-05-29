@@ -40,6 +40,7 @@ target_link_libraries(TASM2_IDE
 
 if(WIN32)
     set_target_properties(TASM2_IDE PROPERTIES WIN32_EXECUTABLE TRUE)
+    target_link_options(TASM2_IDE PRIVATE -static -static-libgcc -static-libstdc++)
 endif()
 
 add_executable(tasm2_tests
