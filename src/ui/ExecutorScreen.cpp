@@ -363,7 +363,9 @@ static void renderControls(AppState &state)
     if (ImGui::Button("Vai alla Fine"))
     {
         int guard = 0;
-        while (Executor::current(state.execCtx).halted == false && guard < 100000)
+        while (Executor::current(state.execCtx).halted == false &&
+               Executor::current(state.execCtx).waitingForInput == false &&
+               guard < 100000)
         {
             Executor::step(state.execCtx);
             guard = guard + 1;
@@ -371,9 +373,12 @@ static void renderControls(AppState &state)
         state.isPlaying = false;
     }
     ImGui::EndDisabled();
-    ImGui::SameLine();
 
-    if (ImGui::Button("Torna all'IDE"))
+    std::string backLabel = "Torna all'IDE";
+    float backWidth = ImGui::CalcTextSize(backLabel.c_str()).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+    ImGui::SameLine();
+    ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - backWidth);
+    if (ImGui::Button(backLabel.c_str()))
     {
         state.isPlaying = false;
         state.currentScreen = SCREEN_IDE;
@@ -504,10 +509,10 @@ void ExecutorScreen::render(AppState &state)
 
     advanceAutoPlay(state);
 
-    const MachineState &machine = Executor::current(state.execCtx);
-
     renderControls(state);
     ImGui::Separator();
+
+    const MachineState &machine = Executor::current(state.execCtx);
 
     ImVec2 totalSize = ImGui::GetContentRegionAvail();
     float consoleHeight = 130.0f;

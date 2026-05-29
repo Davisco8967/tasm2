@@ -179,6 +179,12 @@ void ExecutorPanels::renderVariables(AppState &state, const MachineState &machin
         allElements.push_back(elements);
     }
 
+    const size_t maxColumns = 256;
+    if (maxElements > maxColumns)
+    {
+        maxElements = maxColumns;
+    }
+
     int columnCount = 2 + (int)maxElements;
     ImGuiTableFlags tableFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_SizingFixedFit;
     if (ImGui::BeginTable("Variables", columnCount, tableFlags))
@@ -200,7 +206,7 @@ void ExecutorPanels::renderVariables(AppState &state, const MachineState &machin
             ImGui::TextUnformatted(variable.name.c_str());
             ImGui::TableSetColumnIndex(1);
             ImGui::TextUnformatted(DataView::dataTypeName(variable.type).c_str());
-            for (size_t elementIndex = 0; elementIndex < elements.size(); elementIndex = elementIndex + 1)
+            for (size_t elementIndex = 0; elementIndex < elements.size() && elementIndex < maxElements; elementIndex = elementIndex + 1)
             {
                 ImGui::TableSetColumnIndex(2 + (int)elementIndex);
                 ImGui::TextUnformatted(elements[elementIndex].c_str());
