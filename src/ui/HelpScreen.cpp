@@ -62,7 +62,7 @@ void HelpScreen::render(AppState &state)
 
     if (ImGui::CollapsingHeader("Macro"))
     {
-        ImGui::TextWrapped("Una macro e' un blocco di codice riusabile, espanso testualmente a ogni chiamata.");
+        ImGui::TextWrapped("Una macro è un blocco di codice riusabile, espanso testualmente a ogni chiamata.");
         ImGui::Spacing();
         ImGui::TextUnformatted("Definizione:");
         ImGui::Indent();
@@ -128,6 +128,8 @@ void HelpScreen::renderCredits(AppState &state)
         ImGui::TextUnformatted("Autori:");
         ImGui::BulletText("Earl Denver Balitaan Manalili");
         ImGui::BulletText("Davide Scozzi");
+        ImGui::TextUnformatted("della 3°Binfv 2025/2026 dell'");
+        ImGui::TextUnformatted("IIS Pacinotti-Archimede di Roma");
         ImGui::Spacing();
         if (ImGui::Button("Chiudi"))
         {

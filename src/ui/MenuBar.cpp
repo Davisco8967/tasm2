@@ -49,7 +49,7 @@ void MenuBar::render(AppState &state)
             state.encoding = (ValueEncoding)encoding;
 
             ImGui::Separator();
-            ImGui::TextUnformatted("Velocita (istruzioni/sec)");
+            ImGui::TextUnformatted("Velocità (istruzioni/sec)");
             float step = 1.0f;
             if (state.autoPlaySpeed < 1.0f)
             {
