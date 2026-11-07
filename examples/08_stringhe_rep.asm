@@ -1,4 +1,4 @@
-; Copia di una stringa e ricerca di un carattere
+; Stringhe con REP: copia una stringa e cerca un carattere
 ; Concetti: REP MOVSB, REPNE SCASB, CX come contatore, EQU
 .MODEL SMALL
 .STACK 100h

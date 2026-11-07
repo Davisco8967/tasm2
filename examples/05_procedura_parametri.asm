@@ -1,4 +1,4 @@
-; Procedura con parametri passati sullo stack
+; Procedura con parametri: i valori passano alla procedura sullo stack
 ; Concetti: PUSH dei parametri, BP, [BP+n], RET n, AAM
 .MODEL SMALL
 .STACK 100h

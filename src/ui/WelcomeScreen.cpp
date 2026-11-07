@@ -95,7 +95,21 @@ void WelcomeScreen::render(AppState &state)
     ImGui::TextDisabled("Oppure parti da un esempio commentato:");
     ImGui::SetCursorPosX(rowStartX);
     ImGui::BeginChild("ExamplesList", ImVec2(listWidth, 0.0f), ImGuiChildFlags_None);
-    if (ImGui::BeginTable("Examples", 2))
+    float widestTitle = 0.0f;
+    for (int index = 0; index < Examples::count(); index = index + 1)
+    {
+        float titleWidth = ImGui::CalcTextSize(Examples::title(index).c_str()).x;
+        if (titleWidth > widestTitle)
+        {
+            widestTitle = titleWidth;
+        }
+    }
+    int columnCount = 2;
+    if (widestTitle > listWidth * 0.5f - ImGui::GetStyle().CellPadding.x * 2.0f)
+    {
+        columnCount = 1;
+    }
+    if (ImGui::BeginTable("Examples", columnCount))
     {
         for (int index = 0; index < Examples::count(); index = index + 1)
         {

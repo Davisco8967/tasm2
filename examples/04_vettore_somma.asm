@@ -1,4 +1,4 @@
-; Somma degli elementi di un vettore e stampa del totale in decimale
+; Somma di un vettore: somma gli elementi e stampa il totale in decimale
 ; Concetti: array DW, indirizzamento con SI, procedure, DIV, stack
 .MODEL SMALL
 .STACK 100h

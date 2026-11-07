@@ -1,4 +1,4 @@
-; Legge il nome dell'utente e lo saluta
+; Input del nome: legge il nome dell'utente e lo saluta
 ; Concetti: INT 21h servizio 0Ah (lettura di una riga), struttura del buffer
 .MODEL SMALL
 .STACK 100h

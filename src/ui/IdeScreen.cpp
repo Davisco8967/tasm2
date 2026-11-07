@@ -231,7 +231,11 @@ void IdeScreen::render(AppState &state)
 
     ImGui::BeginChild("SidebarPane", ImVec2(sidebarWidth, totalSize.y), ImGuiChildFlags_Borders);
     float buttonHeight = ImGui::GetFrameHeight() * 2.2f;
-    float problemsHeight = ImGui::GetTextLineHeightWithSpacing() * 7.0f;
+    float problemsHeight = ImGui::GetTextLineHeightWithSpacing() * 3.0f;
+    if (state.parseErrors.empty() == false)
+    {
+        problemsHeight = ImGui::GetContentRegionAvail().y * 0.45f;
+    }
     float docsHeight = ImGui::GetContentRegionAvail().y - buttonHeight - problemsHeight - ImGui::GetStyle().ItemSpacing.y * 2.0f;
     ImGui::BeginChild("DocsPane", ImVec2(0.0f, docsHeight), ImGuiChildFlags_None);
     renderSidebarContent(state);
