@@ -26,6 +26,11 @@ std::string Examples::title(int index)
         return embeddedExamples[index].fileName;
     }
     firstLine = firstLine.substr(start);
+    size_t colon = firstLine.find(':');
+    if (colon != std::string::npos)
+    {
+        firstLine = firstLine.substr(0, colon);
+    }
     while (firstLine.empty() == false && (firstLine[firstLine.size() - 1] == '\r' || firstLine[firstLine.size() - 1] == ' '))
     {
         firstLine.erase(firstLine.size() - 1);

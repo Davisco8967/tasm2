@@ -81,6 +81,25 @@ jobs:
           name: macos
           path: dist/*
 
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+      - name: Build
+        run: |
+          emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-web -j4
+      - name: Package
+        run: |
+          mkdir -p dist web-dist
+          cp build-web/index.html build-web/index.js build-web/index.wasm web-dist/
+          cd web-dist && zip -r ../dist/tasm2-web.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: dist/*
+
   vscode:
     runs-on: ubuntu-latest
     steps:
@@ -100,7 +119,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [linux, windows, macos, vscode]
+    needs: [linux, windows, macos, web, vscode]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
