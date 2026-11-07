@@ -47,6 +47,7 @@ struct MachineState
     std::string inputBuffer;
     int inputPosition;
     bool waitingForInput;
+    bool echoInput;
 
     bool halted;
     int currentInstruction;

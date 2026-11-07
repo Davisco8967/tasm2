@@ -1,0 +1,25 @@
+get_filename_component(EXAMPLE_DIR ${ASM} DIRECTORY)
+get_filename_component(EXAMPLE_NAME ${ASM} NAME_WE)
+set(INPUT_FILE ${EXAMPLE_DIR}/${EXAMPLE_NAME}.input)
+if(NOT EXISTS ${INPUT_FILE})
+    set(INPUT_FILE ${CMAKE_CURRENT_BINARY_DIR}/tasm2_empty_input.txt)
+    file(WRITE ${INPUT_FILE} "")
+endif()
+execute_process(COMMAND ${TASM2} run ${ASM}
+    INPUT_FILE ${INPUT_FILE}
+    OUTPUT_VARIABLE ACTUAL
+    ERROR_VARIABLE ERRORS
+    RESULT_VARIABLE EXIT_CODE)
+if(NOT EXIT_CODE EQUAL 0)
+    message(FATAL_ERROR "tasm2 run ${EXAMPLE_NAME} exit code ${EXIT_CODE}\n${ACTUAL}\n${ERRORS}")
+endif()
+set(EXPECTED_FILE ${EXAMPLE_DIR}/${EXAMPLE_NAME}.expected)
+if(EXISTS ${EXPECTED_FILE})
+    file(READ ${EXPECTED_FILE} EXPECTED)
+    string(REPLACE "\r" "" ACTUAL "${ACTUAL}")
+    string(STRIP "${ACTUAL}" ACTUAL)
+    string(STRIP "${EXPECTED}" EXPECTED)
+    if(NOT ACTUAL STREQUAL EXPECTED)
+        message(FATAL_ERROR "Output diverso per ${EXAMPLE_NAME}\n--- atteso ---\n${EXPECTED}\n--- ottenuto ---\n${ACTUAL}")
+    endif()
+endif()

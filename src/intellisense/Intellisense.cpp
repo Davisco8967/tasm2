@@ -94,7 +94,7 @@ Intellisense::Suggestion Intellisense::lookup(const std::string &word)
         return suggestion;
     }
 
-    std::vector<std::string> all = Documentation::allOpcodeMnemonics();
+    std::vector<std::string> all = Tokens::allMnemonics();
     std::vector<std::string> matches;
     for (size_t index = 0; index < all.size(); index = index + 1)
     {

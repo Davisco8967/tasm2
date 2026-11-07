@@ -894,8 +894,13 @@ void test_documentation_directive() {
 }
 
 void test_documentation_allOpcodes_count() {
-    std::vector<std::string> all = Documentation::allOpcodeMnemonics();
-    assert(all.size() == 54);
+    std::vector<std::string> all = Tokens::allMnemonics();
+    for (size_t index = 0; index < all.size(); index = index + 1) {
+        Documentation::OpcodeDoc doc;
+        assert(Documentation::lookupOpcode(all[index], doc) == true);
+        assert(doc.example.empty() == false);
+        assert(doc.flags.empty() == false);
+    }
 }
 
 void test_intellisense_wordAtColumn() {

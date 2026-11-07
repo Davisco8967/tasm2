@@ -48,11 +48,11 @@ void HelpScreen::render(AppState &state)
         ImGui::Indent();
         ImGui::TextUnformatted("Esempio:  grande dd 100000");
         ImGui::Unindent();
-        ImGui::BulletText("Array: piu' valori separati da virgola.");
+        ImGui::BulletText("Array: più valori separati da virgola.");
         ImGui::Indent();
         ImGui::TextUnformatted("Esempio:  vett db 10, 20, 30");
         ImGui::Unindent();
-        ImGui::BulletText("DUP: ripete un valore iniziale piu' volte.");
+        ImGui::BulletText("DUP: ripete un valore iniziale più volte.");
         ImGui::Indent();
         ImGui::TextUnformatted("Esempio:  buffer db 5 DUP(0)   ; cinque byte a zero");
         ImGui::Unindent();
@@ -82,7 +82,7 @@ void HelpScreen::render(AppState &state)
         ImGui::Unindent();
         ImGui::Spacing();
         ImGui::BulletText("I parametri sono posizionali e sostituiti come parole intere.");
-        ImGui::BulletText("Le macro possono essere annidate (fino a 50 livelli di profondita').");
+        ImGui::BulletText("Le macro possono essere annidate (fino a 50 livelli di profondità).");
     }
 
     if (ImGui::CollapsingHeader("Riferimento istruzioni"))

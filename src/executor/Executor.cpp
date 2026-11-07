@@ -181,6 +181,7 @@ namespace
         state.inputBuffer = "";
         state.inputPosition = 0;
         state.waitingForInput = false;
+        state.echoInput = true;
         state.halted = false;
         state.currentInstruction = firstExecutable(parseResult.codeLines, entryIndex);
         state.ip = (uint16_t)state.currentInstruction;
@@ -241,7 +242,7 @@ namespace
             area = "fuori dallo stack";
         }
         raiseRuntimeError(state, "accesso alla memoria non valido in '" + trimmed + "': l'indirizzo " +
-                                     hexText(reference.offset, 4) + " e' " + area +
+                                     hexText(reference.offset, 4) + " è " + area +
                                      ". Controlla il valore dei registri usati come indice.");
         return false;
     }
@@ -278,7 +279,7 @@ namespace
     {
         if ((int)state.sp < 2)
         {
-            raiseRuntimeError(state, "stack pieno, " + instruction + " non eseguibile. Forse c'e' una ricorsione infinita o troppe PUSH senza POP.");
+            raiseRuntimeError(state, "stack pieno, " + instruction + " non eseguibile. Forse c'è una ricorsione infinita o troppe PUSH senza POP.");
             return false;
         }
         Memory::pushWord(state, (uint16_t)(value & 0xFFFF));
@@ -505,7 +506,7 @@ namespace
             if (fits == false)
             {
                 raiseRuntimeError(state, "overflow nella divisione, il quoziente non sta in AL. Con " + name +
-                                             " a 8 bit il dividendo e' tutto AX: ricordati di azzerare AH prima (es. MOV AH, 0).");
+                                             " a 8 bit il dividendo è tutto AX: ricordati di azzerare AH prima (es. MOV AH, 0).");
                 return;
             }
             Registers::write8(state, "AL", (uint8_t)quotient);
@@ -533,7 +534,7 @@ namespace
         if (fits == false)
         {
             raiseRuntimeError(state, "overflow nella divisione, il quoziente non sta in AX. Con " + name +
-                                         " a 16 bit il dividendo e' DX:AX: ricordati di azzerare DX prima (es. XOR DX, DX) o di usare CWD.");
+                                         " a 16 bit il dividendo è DX:AX: ricordati di azzerare DX prima (es. XOR DX, DX) o di usare CWD.");
             return;
         }
         state.ax = (uint16_t)(quotient & 0xFFFF);
@@ -1195,7 +1196,10 @@ namespace
             Memory::writeByteAtOffset(state, base + 2 + index, (uint8_t)lineRead[index]);
         }
         Memory::writeByteAtOffset(state, base + 2 + (int)lineRead.size(), 0x0D);
-        state.outputBuffer += lineRead;
+        if (state.echoInput)
+        {
+            state.outputBuffer += lineRead;
+        }
     }
 
     bool executeInterrupt(MachineState &state, const CodeSegment &line)
@@ -1212,7 +1216,7 @@ namespace
         }
         if (number != 0x21)
         {
-            appendMessage(state, "Avviso: INT " + hexText(number, 2) + " non e' supportato dal simulatore (sono disponibili INT 21h e INT 20h).");
+            appendMessage(state, "Avviso: INT " + hexText(number, 2) + " non è supportato dal simulatore (sono disponibili INT 21h e INT 20h).");
             return true;
         }
         int service = Registers::read8(state, "AH");
@@ -1255,7 +1259,7 @@ namespace
             if (takeInputChar(state, character))
             {
                 Registers::write8(state, "AL", (uint8_t)character);
-                if (character != '\r')
+                if (character != '\r' && state.echoInput)
                 {
                     state.outputBuffer.push_back(character);
                 }
@@ -1360,7 +1364,7 @@ bool Executor::step(ExecutionContext &ctx)
     if (state.currentInstruction >= (int)ctx.code.size())
     {
         state.halted = true;
-        appendMessage(state, "Avviso: il programma e' arrivato alla fine del codice senza terminare. Chiudi il programma con MOV AH, 4Ch e INT 21h.");
+        appendMessage(state, "Avviso: il programma è arrivato alla fine del codice senza terminare. Chiudi il programma con MOV AH, 4Ch e INT 21h.");
         ctx.history.push_back(state);
         return false;
     }

@@ -282,7 +282,7 @@ namespace
         assert(hasError(".code\nmul 5\n", "immediato"));
         assert(hasError(".code\nmov ax, bx, cx\n", "Troppi operandi"));
         assert(hasError(".code\nrep add ax, bx\n", "stringhe"));
-        assert(hasError(".data\nx DB 1\nx DB 2\n.code\nnop\n", "gia' dichiarata"));
+        assert(hasError(".data\nx DB 1\nx DB 2\n.code\nnop\n", "già dichiarata"));
         assert(hasError(".data\nx DB 1\n.code\njmp x\n", "variabile"));
         assert(Parser::parseSource(".data\nv DB 1\n.code\nmov al, v\nmov ax, word ptr v\nshl ax, cl\nshr ax, 1\nmov ax, @data\nmov ds, ax\n").errors.empty());
     }

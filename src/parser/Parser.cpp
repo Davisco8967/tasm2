@@ -383,7 +383,7 @@ static void parseDataLine(ParseResult &result, const std::string &line, int line
     {
         if (elements[index].empty())
         {
-            addError(result, lineNumber, rawLine, "Sintassi array non valida: c'e' una virgola di troppo", ERR_BAD_ARRAY);
+            addError(result, lineNumber, rawLine, "Sintassi array non valida: c'è una virgola di troppo", ERR_BAD_ARRAY);
             return;
         }
     }

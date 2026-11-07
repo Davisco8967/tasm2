@@ -248,6 +248,16 @@ namespace
         return "32 bit";
     }
 
+    std::string shown(const std::string &operand)
+    {
+        std::string trimmed = Tokens::trim(operand);
+        if (Tokens::isRegister(trimmed))
+        {
+            return Tokens::toUpper(trimmed);
+        }
+        return trimmed;
+    }
+
     std::string mnemonicOf(const CodeSegment &line)
     {
         std::string text = Tokens::trim(Tokens::stripComment(line.sourceText));
@@ -298,7 +308,7 @@ namespace
         }
         if (baseCount > 1 || indexCount > 1)
         {
-            addSemanticError(result, line, "Combinazione di registri non valida: si puo' usare al massimo un registro base (BX o BP) e uno indice (SI o DI).", ERR_INVALID_OPERANDS);
+            addSemanticError(result, line, "Combinazione di registri non valida: si può usare al massimo un registro base (BX o BP) e uno indice (SI o DI).", ERR_INVALID_OPERANDS);
         }
     }
 
@@ -323,7 +333,7 @@ namespace
             }
             if (indexOf(table.variables, upper) >= 0)
             {
-                addSemanticError(result, line, mnemonicOf(line) + " vuole un'etichetta del codice, ma '" + trimmed + "' e' una variabile.", ERR_UNDEFINED_LABEL);
+                addSemanticError(result, line, mnemonicOf(line) + " vuole un'etichetta del codice, ma '" + trimmed + "' è una variabile.", ERR_UNDEFINED_LABEL);
                 return;
             }
             addSemanticError(result, line, "Etichetta non definita: " + trimmed, ERR_UNDEFINED_LABEL);
@@ -370,7 +380,7 @@ namespace
             }
             if (indexOf(table.labels, upperTerm) >= 0)
             {
-                addSemanticError(result, line, "'" + term + "' e' un'etichetta del codice, non una variabile: qui serve una variabile dichiarata in .data.", ERR_UNDEFINED_SYMBOL);
+                addSemanticError(result, line, "'" + term + "' è un'etichetta del codice, non una variabile: qui serve una variabile dichiarata in .data.", ERR_UNDEFINED_SYMBOL);
                 continue;
             }
             addSemanticError(result, line, "Variabile o simbolo non dichiarato: " + term, ERR_UNDEFINED_SYMBOL);
@@ -407,9 +417,9 @@ namespace
 
     void validateIpUsage(ParseResult &result, const CodeSegment &line)
     {
-        if (Tokens::toUpper(Tokens::trim(line.operand1)) == "IP" || Tokens::toUpper(Tokens::trim(line.operand2)) == "IP")
+        if (Tokens::toUpper(shown(line.operand1)) == "IP" || Tokens::toUpper(shown(line.operand2)) == "IP")
         {
-            addSemanticError(result, line, "IP non e' accessibile direttamente: cambia solo con salti, CALL e RET.", ERR_INVALID_OPERANDS);
+            addSemanticError(result, line, "IP non è accessibile direttamente: cambia solo con salti, CALL e RET.", ERR_INVALID_OPERANDS);
         }
     }
 
@@ -418,7 +428,7 @@ namespace
         std::string mnemonic = mnemonicOf(line);
         if (isImmediateLike(line.operand1, line.op1Type))
         {
-            addSemanticError(result, line, "La destinazione di " + mnemonic + " non puo' essere un valore immediato: deve essere un registro o una variabile.", ERR_INVALID_OPERANDS);
+            addSemanticError(result, line, "La destinazione di " + mnemonic + " non può essere un valore immediato: deve essere un registro o una variabile.", ERR_INVALID_OPERANDS);
             return;
         }
         if (line.opcode == OP_XCHG && isImmediateLike(line.operand2, line.op2Type))
@@ -429,7 +439,7 @@ namespace
         if (isRealMemory(line.operand1, line.op1Type) && isRealMemory(line.operand2, line.op2Type))
         {
             addSemanticError(result, line, "Due operandi in memoria nella stessa istruzione non sono permessi: usa un registro come appoggio (es. MOV AX, " +
-                                               Tokens::trim(line.operand2) + " poi " + mnemonic + " " + Tokens::trim(line.operand1) + ", AX).",
+                                               shown(line.operand2) + " poi " + mnemonic + " " + shown(line.operand1) + ", AX).",
                              ERR_INVALID_OPERANDS);
             return;
         }
@@ -442,21 +452,21 @@ namespace
         }
         if (firstIsSegment)
         {
-            if (Tokens::toUpper(Tokens::trim(line.operand1)) == "CS")
+            if (Tokens::toUpper(shown(line.operand1)) == "CS")
             {
-                addSemanticError(result, line, "CS non si puo' modificare con MOV: cambia solo con salti e chiamate far.", ERR_INVALID_OPERANDS);
+                addSemanticError(result, line, "CS non si può modificare con MOV: cambia solo con salti e chiamate far.", ERR_INVALID_OPERANDS);
                 return;
             }
             if (isImmediateLike(line.operand2, line.op2Type))
             {
-                addSemanticError(result, line, "Non si puo' caricare un valore immediato in un registro di segmento: passa da un registro generale (es. MOV AX, @data poi MOV " +
-                                                   Tokens::toUpper(Tokens::trim(line.operand1)) + ", AX).",
+                addSemanticError(result, line, "Non si può caricare un valore immediato in un registro di segmento: passa da un registro generale (es. MOV AX, @data poi MOV " +
+                                                   Tokens::toUpper(shown(line.operand1)) + ", AX).",
                                  ERR_INVALID_OPERANDS);
                 return;
             }
             if (secondIsSegment)
             {
-                addSemanticError(result, line, "Non si puo' copiare un registro di segmento in un altro: passa da un registro generale (es. MOV AX, DS poi MOV ES, AX).", ERR_INVALID_OPERANDS);
+                addSemanticError(result, line, "Non si può copiare un registro di segmento in un altro: passa da un registro generale (es. MOV AX, DS poi MOV ES, AX).", ERR_INVALID_OPERANDS);
                 return;
             }
         }
@@ -464,8 +474,8 @@ namespace
         int secondWidth = operandWidth(table, line.operand2, line.op2Type);
         if (firstWidth != 0 && secondWidth != 0 && firstWidth != secondWidth)
         {
-            addSemanticError(result, line, "Dimensioni diverse: " + Tokens::trim(line.operand1) + " e' a " + bitsText(firstWidth) + ", " +
-                                               Tokens::trim(line.operand2) + " e' a " + bitsText(secondWidth) + ". Gli operandi devono avere la stessa dimensione.",
+            addSemanticError(result, line, "Dimensioni diverse: " + shown(line.operand1) + " è a " + bitsText(firstWidth) + ", " +
+                                               shown(line.operand2) + " è a " + bitsText(secondWidth) + ". Gli operandi devono avere la stessa dimensione.",
                              ERR_INVALID_OPERANDS);
             return;
         }
@@ -512,22 +522,22 @@ namespace
             addSemanticError(result, line, mnemonic + " lavora solo con operandi a 16 bit: usa ad esempio AX invece di AL.", ERR_INVALID_OPERANDS);
             return;
         }
-        if (line.opcode == OP_POP && Tokens::toUpper(Tokens::trim(line.operand1)) == "CS")
+        if (line.opcode == OP_POP && Tokens::toUpper(shown(line.operand1)) == "CS")
         {
-            addSemanticError(result, line, "POP CS non e' permesso: CS cambia solo con salti e chiamate far.", ERR_INVALID_OPERANDS);
+            addSemanticError(result, line, "POP CS non è permesso: CS cambia solo con salti e chiamate far.", ERR_INVALID_OPERANDS);
         }
     }
 
     void validateShift(ParseResult &result, const CodeSegment &line, const SymbolTable &table)
     {
         validateOneOperand(result, line, table);
-        std::string count = Tokens::toUpper(Tokens::trim(line.operand2));
+        std::string count = Tokens::toUpper(shown(line.operand2));
         long long value = 0;
         bool isOne = (line.op2Type == OPERAND_IMMEDIATE && Semantics::parseSignedNumber(count, value) && value == 1);
         if (isOne == false && count != "CL")
         {
-            addSemanticError(result, line, "Sull'8086 il numero di posizioni deve essere 1 oppure CL (es. MOV CL, " + Tokens::trim(line.operand2) +
-                                               " poi " + mnemonicOf(line) + " " + Tokens::trim(line.operand1) + ", CL).",
+            addSemanticError(result, line, "Sull'8086 il numero di posizioni deve essere 1 oppure CL (es. MOV CL, " + shown(line.operand2) +
+                                               " poi " + mnemonicOf(line) + " " + shown(line.operand1) + ", CL).",
                              ERR_INVALID_OPERANDS);
         }
     }
@@ -629,7 +639,7 @@ void Semantics::validate(ParseResult &result)
             ParseError error;
             error.lineNumber = data.lineNumber;
             error.lineText = "";
-            error.message = "Variabile gia' dichiarata: " + data.name;
+            error.message = "Variabile già dichiarata: " + data.name;
             error.type = ERR_UNDEFINED_SYMBOL;
             result.errors.push_back(error);
             continue;
@@ -647,12 +657,12 @@ void Semantics::validate(ParseResult &result)
         std::string upper = Tokens::toUpper(line.labelName);
         if (indexOf(table.labels, upper) >= 0)
         {
-            addSemanticError(result, line, "Etichetta gia' definita: " + line.labelName, ERR_UNDEFINED_LABEL);
+            addSemanticError(result, line, "Etichetta già definita: " + line.labelName, ERR_UNDEFINED_LABEL);
             continue;
         }
         if (indexOf(table.variables, upper) >= 0)
         {
-            addSemanticError(result, line, "Il nome '" + line.labelName + "' e' gia' usato da una variabile.", ERR_UNDEFINED_LABEL);
+            addSemanticError(result, line, "Il nome '" + line.labelName + "' è già usato da una variabile.", ERR_UNDEFINED_LABEL);
             continue;
         }
         table.labels.push_back(upper);
