@@ -362,14 +362,7 @@ static void renderControls(AppState &state)
     ImGui::BeginDisabled(blockForward);
     if (ImGui::Button("Vai alla Fine"))
     {
-        int guard = 0;
-        while (Executor::current(state.execCtx).halted == false &&
-               Executor::current(state.execCtx).waitingForInput == false &&
-               guard < 100000)
-        {
-            Executor::step(state.execCtx);
-            guard = guard + 1;
-        }
+        Executor::run(state.execCtx, Executor::DEFAULT_MAX_STEPS);
         state.isPlaying = false;
     }
     ImGui::EndDisabled();
@@ -421,10 +414,7 @@ static void renderConsole(AppState &state)
         bool clicked = ImGui::Button("Invia");
         if (submitted || clicked)
         {
-            MachineState &top = state.execCtx.history.back();
-            top.inputBuffer += std::string(inputFieldBuffer);
-            top.inputBuffer += "\n";
-            top.waitingForInput = false;
+            Executor::provideInput(state.execCtx, std::string(inputFieldBuffer));
             inputFieldBuffer[0] = '\0';
             Executor::step(state.execCtx);
         }

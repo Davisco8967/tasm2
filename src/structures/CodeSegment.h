@@ -68,6 +68,41 @@ enum OpCode
     OP_INT,
     OP_NOP,
     OP_HLT,
+    OP_CLC,
+    OP_STC,
+    OP_CMC,
+    OP_CLD,
+    OP_STD,
+    OP_CLI,
+    OP_STI,
+    OP_PUSHF,
+    OP_POPF,
+    OP_LAHF,
+    OP_SAHF,
+    OP_CBW,
+    OP_CWD,
+    OP_JCXZ,
+    OP_LOOPE,
+    OP_LOOPNE,
+    OP_JP,
+    OP_JNP,
+    OP_MOVSB,
+    OP_MOVSW,
+    OP_LODSB,
+    OP_LODSW,
+    OP_STOSB,
+    OP_STOSW,
+    OP_CMPSB,
+    OP_CMPSW,
+    OP_SCASB,
+    OP_SCASW,
+    OP_AAA,
+    OP_AAS,
+    OP_AAM,
+    OP_AAD,
+    OP_DAA,
+    OP_DAS,
+    OP_XLAT,
     OP_NONE
 };
 
@@ -84,6 +119,7 @@ struct CodeSegment
     std::string commentText;
     int lineNumber;
     std::string sourceText;
+    std::string prefix;
 };
 
 #endif

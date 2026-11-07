@@ -6,8 +6,10 @@
 namespace Flags
 {
     void updateZeroSignParity(MachineState &state, int result, bool isByte);
-    void updateAddFlags(MachineState &state, int a, int b, int result, bool isByte);
-    void updateSubFlags(MachineState &state, int a, int b, int result, bool isByte);
+    int add(MachineState &state, int a, int b, int carryIn, bool isByte);
+    int subtract(MachineState &state, int a, int b, int borrowIn, bool isByte);
+    int packFlags(const MachineState &state);
+    void unpackFlags(MachineState &state, int value);
     void clearCarryOverflow(MachineState &state);
 }
 

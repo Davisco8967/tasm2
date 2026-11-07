@@ -1,3 +1,4 @@
+#undef NDEBUG
 #include <cassert>
 #include <cstdio>
 #include <cmath>
@@ -21,6 +22,8 @@
 #include "ui/DataView.h"
 #include "parser/Macros.h"
 #include "parser/Semantics.h"
+
+void runEngineTests();
 
 void test_macro_no_params() {
     std::vector<SourceLine> input;
@@ -1080,19 +1083,19 @@ void test_flags_zero_sign() {
 
 void test_flags_add_carry() {
     MachineState state;
-    Flags::updateAddFlags(state, 0xFFFF, 0x0001, 0x10000, false);
+    assert(Flags::add(state, 0xFFFF, 0x0001, 0, false) == 0);
     assert(state.carryFlag == true);
     assert(state.zeroFlag == true);
-    Flags::updateAddFlags(state, 1, 2, 3, false);
+    assert(Flags::add(state, 1, 2, 0, false) == 3);
     assert(state.carryFlag == false);
 }
 
 void test_flags_sub_borrow() {
     MachineState state;
-    Flags::updateSubFlags(state, 0, 1, -1, false);
+    assert(Flags::subtract(state, 0, 1, 0, false) == 0xFFFF);
     assert(state.carryFlag == true);
     assert(state.signFlag == true);
-    Flags::updateSubFlags(state, 5, 5, 0, false);
+    assert(Flags::subtract(state, 5, 5, 0, false) == 0);
     assert(state.carryFlag == false);
     assert(state.zeroFlag == true);
 }
@@ -1156,11 +1159,12 @@ void test_operands_word_array_arithmetic() {
     state.variables.push_back(vett);
 
     assert(Operands::readOperand(state, "VETT", OPERAND_MEMORY) == 0x1111);
-    assert(Operands::readOperand(state, "VETT+1", OPERAND_MEMORY) == 0x2222);
-    assert(Operands::readOperand(state, "[VETT+2]", OPERAND_INDEXED) == 0x3333);
+    assert(Operands::readOperand(state, "VETT+2", OPERAND_MEMORY) == 0x2222);
+    assert(Operands::readOperand(state, "[VETT+4]", OPERAND_INDEXED) == 0x3333);
+    assert(Operands::readOperand(state, "VETT[4]", OPERAND_INDEXED) == 0x3333);
 
-    Operands::writeOperand(state, "VETT+1", OPERAND_MEMORY, 0xABCD);
-    assert(Operands::readOperand(state, "VETT+1", OPERAND_MEMORY) == 0xABCD);
+    Operands::writeOperand(state, "VETT+2", OPERAND_MEMORY, 0xABCD);
+    assert(Operands::readOperand(state, "VETT+2", OPERAND_MEMORY) == 0xABCD);
     assert(Operands::readOperand(state, "VETT", OPERAND_MEMORY) == 0x1111);
 }
 
@@ -1190,7 +1194,7 @@ void test_executor_mov_to_array_element() {
         "VET DW 1111h, 2222h, 3333h\n"
         ".code\n"
         "MOV AX, 5\n"
-        "MOV VET+1, AX\n"
+        "MOV VET+2, AX\n"
         "HLT\n");
     ExecutionContext ctx;
     Executor::init(ctx, result);
@@ -1212,7 +1216,7 @@ void test_executor_mov_to_array_element_uninit() {
         "VET DW 5, 0\n"
         ".code\n"
         "MOV AX, 5\n"
-        "MOV VET+1, AX\n"
+        "MOV VET+2, AX\n"
         "HLT\n");
     ExecutionContext ctx;
     Executor::init(ctx, result);
@@ -1234,7 +1238,7 @@ void test_executor_mov_to_array_element_multi() {
         "VET DW 5, 7, 3, 4, 3\n"
         ".code\n"
         "MOV AX, 5\n"
-        "MOV VET+1, AX\n"
+        "MOV VET+2, AX\n"
         "HLT\n");
     ExecutionContext ctx;
     Executor::init(ctx, result);
@@ -1994,6 +1998,7 @@ int main() {
     test_requestOpen_whenModified_opensDialog();
     test_requestQuit_whenClean_noDialog();
     test_executePending_quit_setsConfirmedQuit();
+    runEngineTests();
     printf("All tests passed.\n");
     return 0;
 }

@@ -17,7 +17,8 @@ enum ParseErrorType
     ERR_MACRO,
     ERR_UNDEFINED_SYMBOL,
     ERR_UNDEFINED_LABEL,
-    ERR_OVERFLOW
+    ERR_OVERFLOW,
+    ERR_INVALID_OPERANDS
 };
 
 struct ParseError
@@ -34,6 +35,8 @@ struct ParseResult
     std::vector<DataSegment> dataLines;
     std::vector<CodeSegment> codeLines;
     std::vector<ParseError> errors;
+    std::string entryLabel;
+    int entryLine = 0;
 };
 
 #endif

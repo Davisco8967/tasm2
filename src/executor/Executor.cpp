@@ -4,17 +4,22 @@
 #include "executor/Operands.h"
 #include "executor/Flags.h"
 #include "parser/Tokens.h"
+#include <cstdio>
 
 namespace
 {
-    void raiseRuntimeError(MachineState &state, const std::string &message)
+    void appendMessage(MachineState &state, const std::string &message)
     {
-        if (state.outputBuffer.empty() == false)
+        if (state.outputBuffer.empty() == false && state.outputBuffer[state.outputBuffer.size() - 1] != '\n')
         {
             state.outputBuffer += "\n";
         }
-        state.outputBuffer += "Errore di esecuzione: ";
         state.outputBuffer += message;
+    }
+
+    void raiseRuntimeError(MachineState &state, const std::string &message)
+    {
+        appendMessage(state, "Errore di esecuzione: " + message);
         state.halted = true;
     }
 
@@ -24,11 +29,21 @@ namespace
         {
             return;
         }
-        if (state.outputBuffer.empty() == false)
+        appendMessage(state, "Avviso: overflow aritmetico");
+    }
+
+    std::string hexText(int value, int digits)
+    {
+        char buffer[16];
+        if (digits == 2)
         {
-            state.outputBuffer += "\n";
+            std::snprintf(buffer, sizeof(buffer), "%02Xh", value & 0xFF);
         }
-        state.outputBuffer += "Avviso: overflow aritmetico";
+        else
+        {
+            std::snprintf(buffer, sizeof(buffer), "%04Xh", value & 0xFFFF);
+        }
+        return buffer;
     }
 
     int firstExecutable(const std::vector<CodeSegment> &code, int from)
@@ -48,7 +63,16 @@ namespace
     void appendValueBytes(std::vector<uint8_t> &bytes, const std::string &value, DataType type)
     {
         std::string trimmed = Tokens::trim(value);
-        if (trimmed.size() >= 2 && (trimmed[0] == '"' || trimmed[0] == '\''))
+        int width = 1;
+        if (type == TYPE_DW)
+        {
+            width = 2;
+        }
+        if (type == TYPE_DD)
+        {
+            width = 4;
+        }
+        if (trimmed.size() >= 2 && (trimmed[0] == '"' || trimmed[0] == '\'') && (trimmed.size() != 3 || type == TYPE_DB))
         {
             char quote = trimmed[0];
             for (size_t index = 1; index < trimmed.size(); index = index + 1)
@@ -63,16 +87,7 @@ namespace
         }
         if (trimmed == "?")
         {
-            int count = 1;
-            if (type == TYPE_DW)
-            {
-                count = 2;
-            }
-            if (type == TYPE_DD)
-            {
-                count = 4;
-            }
-            for (int index = 0; index < count; index = index + 1)
+            for (int index = 0; index < width; index = index + 1)
             {
                 bytes.push_back(0);
             }
@@ -80,15 +95,9 @@ namespace
         }
         int numberValue = 0;
         Operands::parseNumber(trimmed, numberValue);
-        bytes.push_back((uint8_t)(numberValue & 0xFF));
-        if (type == TYPE_DW || type == TYPE_DD)
+        for (int index = 0; index < width; index = index + 1)
         {
-            bytes.push_back((uint8_t)((numberValue >> 8) & 0xFF));
-        }
-        if (type == TYPE_DD)
-        {
-            bytes.push_back((uint8_t)((numberValue >> 16) & 0xFF));
-            bytes.push_back((uint8_t)((numberValue >> 24) & 0xFF));
+            bytes.push_back((uint8_t)((numberValue >> (8 * index)) & 0xFF));
         }
     }
 
@@ -100,9 +109,13 @@ namespace
         var.type = data.type;
         if (data.isDup)
         {
+            std::vector<std::string> dupElements = Tokens::splitByComma(data.dupValue);
             for (int index = 0; index < data.dupCount; index = index + 1)
             {
-                appendValueBytes(var.bytes, data.dupValue, data.type);
+                for (size_t element = 0; element < dupElements.size(); element = element + 1)
+                {
+                    appendValueBytes(var.bytes, dupElements[element], data.type);
+                }
             }
         }
         else if (data.isArray)
@@ -119,7 +132,7 @@ namespace
         return var;
     }
 
-    void initMachineState(MachineState &state, const ParseResult &parseResult)
+    void initMachineState(MachineState &state, const ParseResult &parseResult, int entryIndex)
     {
         state.ax = 0;
         state.bx = 0;
@@ -140,7 +153,7 @@ namespace
         state.parityFlag = false;
         state.auxiliaryFlag = false;
         state.trapFlag = false;
-        state.interruptFlag = false;
+        state.interruptFlag = true;
         state.directionFlag = false;
         state.variables.clear();
         int offset = 0;
@@ -158,6 +171,10 @@ namespace
                 stackSize = parseResult.stackLines[0].size;
             }
         }
+        if (stackSize > 0xFFFE)
+        {
+            stackSize = 0xFFFE;
+        }
         state.stack.assign(stackSize, 0);
         state.sp = (uint16_t)stackSize;
         state.outputBuffer = "";
@@ -165,308 +182,528 @@ namespace
         state.inputPosition = 0;
         state.waitingForInput = false;
         state.halted = false;
-        state.currentInstruction = firstExecutable(parseResult.codeLines, 0);
+        state.currentInstruction = firstExecutable(parseResult.codeLines, entryIndex);
         state.ip = (uint16_t)state.currentInstruction;
     }
 
-    bool operandIsByte(const MachineState &state, const std::string &operand, OperandType type)
+    bool isMemoryType(OperandType type)
     {
-        if (type == OPERAND_REGISTER)
+        return type == OPERAND_MEMORY || type == OPERAND_INDEXED;
+    }
+
+    int sizeFromSize(int size)
+    {
+        if (size == 1)
         {
-            return Registers::is8BitRegister(operand);
+            return 1;
         }
-        if (type == OPERAND_MEMORY || type == OPERAND_INDEXED)
+        return 2;
+    }
+
+    int instructionSize(const MachineState &state, const CodeSegment &line)
+    {
+        int first = Operands::operandSize(state, line.operand1, line.op1Type);
+        if (first != 0)
         {
-            return Operands::memoryOperandIsByte(state, operand);
+            return sizeFromSize(first);
         }
+        bool isShift = (line.opcode >= OP_SHL && line.opcode <= OP_RCR);
+        if (isShift == false && (line.op2Type == OPERAND_REGISTER || isMemoryType(line.op2Type)))
+        {
+            int second = Operands::operandSize(state, line.operand2, line.op2Type);
+            if (second != 0)
+            {
+                return sizeFromSize(second);
+            }
+        }
+        return 2;
+    }
+
+    bool checkMemoryOperand(MachineState &state, const std::string &operand, OperandType type, int size)
+    {
+        if (isMemoryType(type) == false)
+        {
+            return true;
+        }
+        std::string trimmed = Tokens::trim(operand);
+        if (trimmed.empty() == false && trimmed[0] == '@')
+        {
+            return true;
+        }
+        Operands::MemoryReference reference = Operands::resolveMemory(state, operand);
+        if (Operands::isAccessValid(state, reference, size))
+        {
+            return true;
+        }
+        std::string area = "fuori dalle variabili del segmento dati";
+        if (reference.inStack)
+        {
+            area = "fuori dallo stack";
+        }
+        raiseRuntimeError(state, "accesso alla memoria non valido in '" + trimmed + "': l'indirizzo " +
+                                     hexText(reference.offset, 4) + " e' " + area +
+                                     ". Controlla il valore dei registri usati come indice.");
         return false;
     }
 
-    int variableOffset(const MachineState &state, const std::string &name)
+    bool checkOperands(MachineState &state, const CodeSegment &line, int size)
     {
-        int index = 0;
-        if (Memory::findVariable(state, name, index))
+        if (Tokens::isLabelOpcode(line.opcode) || line.opcode == OP_LEA || line.opcode == OP_INT)
         {
-            return state.variables[index].offset;
+            return true;
         }
-        return 0;
+        if (checkMemoryOperand(state, line.operand1, line.op1Type, size) == false)
+        {
+            return false;
+        }
+        return checkMemoryOperand(state, line.operand2, line.op2Type, size);
     }
 
-    bool executeDataMove(MachineState &state, const CodeSegment &line)
+    int readFirst(const MachineState &state, const CodeSegment &line, int size)
+    {
+        return Operands::readSized(state, line.operand1, line.op1Type, size);
+    }
+
+    int readSecond(const MachineState &state, const CodeSegment &line, int size)
+    {
+        return Operands::readSized(state, line.operand2, line.op2Type, size);
+    }
+
+    void writeFirst(MachineState &state, const CodeSegment &line, int value, int size)
+    {
+        Operands::writeSized(state, line.operand1, line.op1Type, value, size);
+    }
+
+    bool pushValue(MachineState &state, int value, const std::string &instruction)
+    {
+        if ((int)state.sp < 2)
+        {
+            raiseRuntimeError(state, "stack pieno, " + instruction + " non eseguibile. Forse c'e' una ricorsione infinita o troppe PUSH senza POP.");
+            return false;
+        }
+        Memory::pushWord(state, (uint16_t)(value & 0xFFFF));
+        return true;
+    }
+
+    bool popValue(MachineState &state, int &value, const std::string &instruction)
+    {
+        if ((int)state.sp + 2 > (int)state.stack.size())
+        {
+            raiseRuntimeError(state, "stack vuoto, " + instruction + " non eseguibile. Controlla che ogni POP abbia la sua PUSH.");
+            return false;
+        }
+        value = (int)Memory::popWord(state);
+        return true;
+    }
+
+    bool executeDataMove(MachineState &state, const CodeSegment &line, int size)
     {
         if (line.opcode == OP_MOV)
         {
-            int value = Operands::readOperand(state, line.operand2, line.op2Type);
-            Operands::writeOperand(state, line.operand1, line.op1Type, value);
+            writeFirst(state, line, readSecond(state, line, size), size);
             return true;
         }
         if (line.opcode == OP_XCHG)
         {
-            int first = Operands::readOperand(state, line.operand1, line.op1Type);
-            int second = Operands::readOperand(state, line.operand2, line.op2Type);
-            Operands::writeOperand(state, line.operand1, line.op1Type, second);
-            Operands::writeOperand(state, line.operand2, line.op2Type, first);
+            int first = readFirst(state, line, size);
+            int second = readSecond(state, line, size);
+            writeFirst(state, line, second, size);
+            Operands::writeSized(state, line.operand2, line.op2Type, first, size);
             return true;
         }
         if (line.opcode == OP_PUSH)
         {
-            if ((int)state.sp < 2)
-            {
-                raiseRuntimeError(state, "stack pieno, PUSH non eseguibile");
-                return true;
-            }
-            int value = Operands::readOperand(state, line.operand1, line.op1Type);
-            Memory::pushWord(state, (uint16_t)(value & 0xFFFF));
+            pushValue(state, readFirst(state, line, 2), "PUSH");
             return true;
         }
         if (line.opcode == OP_POP)
         {
-            if ((int)state.sp + 2 > (int)state.stack.size())
+            int value = 0;
+            if (popValue(state, value, "POP"))
             {
-                raiseRuntimeError(state, "stack vuoto, POP non eseguibile");
-                return true;
+                writeFirst(state, line, value, 2);
             }
-            uint16_t value = Memory::popWord(state);
-            Operands::writeOperand(state, line.operand1, line.op1Type, (int)value);
             return true;
         }
         if (line.opcode == OP_LEA)
         {
-            int offset = variableOffset(state, line.operand2);
-            Operands::writeOperand(state, line.operand1, line.op1Type, offset);
+            Operands::MemoryReference reference = Operands::resolveMemory(state, line.operand2);
+            writeFirst(state, line, reference.offset, 2);
+            return true;
+        }
+        if (line.opcode == OP_PUSHF)
+        {
+            pushValue(state, Flags::packFlags(state), "PUSHF");
+            return true;
+        }
+        if (line.opcode == OP_POPF)
+        {
+            int value = 0;
+            if (popValue(state, value, "POPF"))
+            {
+                Flags::unpackFlags(state, value);
+            }
+            return true;
+        }
+        if (line.opcode == OP_LAHF)
+        {
+            Registers::write8(state, "AH", (uint8_t)(Flags::packFlags(state) & 0xD7));
+            return true;
+        }
+        if (line.opcode == OP_SAHF)
+        {
+            int flags = Flags::packFlags(state) & 0xFF00;
+            Flags::unpackFlags(state, flags | (Registers::read8(state, "AH") & 0xD5));
+            return true;
+        }
+        if (line.opcode == OP_CBW)
+        {
+            int low = Registers::read8(state, "AL");
+            if ((low & 0x80) != 0)
+            {
+                Registers::write8(state, "AH", 0xFF);
+            }
+            else
+            {
+                Registers::write8(state, "AH", 0x00);
+            }
+            return true;
+        }
+        if (line.opcode == OP_CWD)
+        {
+            if ((state.ax & 0x8000) != 0)
+            {
+                state.dx = 0xFFFF;
+            }
+            else
+            {
+                state.dx = 0x0000;
+            }
+            return true;
+        }
+        if (line.opcode == OP_XLAT)
+        {
+            int offset = (state.bx + Registers::read8(state, "AL")) & 0xFFFF;
+            if (Memory::isValidDataOffset(state, offset) == false)
+            {
+                raiseRuntimeError(state, "XLAT legge fuori dalla tabella: BX + AL = " + hexText(offset, 4) + ".");
+                return true;
+            }
+            Registers::write8(state, "AL", Memory::readByteAtOffset(state, offset));
             return true;
         }
         return false;
     }
 
-    bool executeArithmetic(MachineState &state, const CodeSegment &line)
+    bool executeFlagControl(MachineState &state, const CodeSegment &line)
     {
+        if (line.opcode == OP_CLC)
+        {
+            state.carryFlag = false;
+        }
+        else if (line.opcode == OP_STC)
+        {
+            state.carryFlag = true;
+        }
+        else if (line.opcode == OP_CMC)
+        {
+            state.carryFlag = (state.carryFlag == false);
+        }
+        else if (line.opcode == OP_CLD)
+        {
+            state.directionFlag = false;
+        }
+        else if (line.opcode == OP_STD)
+        {
+            state.directionFlag = true;
+        }
+        else if (line.opcode == OP_CLI)
+        {
+            state.interruptFlag = false;
+        }
+        else if (line.opcode == OP_STI)
+        {
+            state.interruptFlag = true;
+        }
+        else
+        {
+            return false;
+        }
+        return true;
+    }
+
+    void executeMultiply(MachineState &state, const CodeSegment &line, int size)
+    {
+        int source = readFirst(state, line, size);
+        bool isSigned = (line.opcode == OP_IMUL);
+        bool upperHalfUsed = false;
+        if (size == 1)
+        {
+            int product = 0;
+            if (isSigned)
+            {
+                product = (int)(int8_t)Registers::read8(state, "AL") * (int)(int8_t)(source & 0xFF);
+                upperHalfUsed = (product != (int)(int8_t)(product & 0xFF));
+            }
+            else
+            {
+                product = (int)Registers::read8(state, "AL") * (source & 0xFF);
+                upperHalfUsed = ((product & 0xFF00) != 0);
+            }
+            state.ax = (uint16_t)(product & 0xFFFF);
+        }
+        else
+        {
+            long long product = 0;
+            if (isSigned)
+            {
+                product = (long long)(int16_t)state.ax * (long long)(int16_t)(source & 0xFFFF);
+                upperHalfUsed = (product != (long long)(int16_t)(product & 0xFFFF));
+            }
+            else
+            {
+                product = (long long)state.ax * (long long)(source & 0xFFFF);
+                upperHalfUsed = (((product >> 16) & 0xFFFF) != 0);
+            }
+            state.ax = (uint16_t)(product & 0xFFFF);
+            state.dx = (uint16_t)((product >> 16) & 0xFFFF);
+        }
+        state.carryFlag = upperHalfUsed;
+        state.overflowFlag = upperHalfUsed;
+        reportOverflow(state);
+    }
+
+    void executeDivide(MachineState &state, const CodeSegment &line, int size)
+    {
+        int divisor = readFirst(state, line, size);
+        bool isSigned = (line.opcode == OP_IDIV);
+        std::string name = "DIV";
+        if (isSigned)
+        {
+            name = "IDIV";
+        }
+        if (size == 1)
+        {
+            int d = divisor & 0xFF;
+            int dividend = (int)state.ax;
+            if (isSigned)
+            {
+                d = (int)(int8_t)d;
+                dividend = (int)(int16_t)state.ax;
+            }
+            if (d == 0)
+            {
+                raiseRuntimeError(state, "divisione per zero: il divisore di " + name + " vale 0.");
+                return;
+            }
+            int quotient = dividend / d;
+            bool fits = (quotient >= 0 && quotient <= 0xFF);
+            if (isSigned)
+            {
+                fits = (quotient >= -128 && quotient <= 127);
+            }
+            if (fits == false)
+            {
+                raiseRuntimeError(state, "overflow nella divisione, il quoziente non sta in AL. Con " + name +
+                                             " a 8 bit il dividendo e' tutto AX: ricordati di azzerare AH prima (es. MOV AH, 0).");
+                return;
+            }
+            Registers::write8(state, "AL", (uint8_t)quotient);
+            Registers::write8(state, "AH", (uint8_t)(dividend % d));
+            return;
+        }
+        long long d = divisor & 0xFFFF;
+        long long dividend = ((long long)state.dx << 16) | (long long)state.ax;
+        if (isSigned)
+        {
+            d = (long long)(int16_t)d;
+            dividend = (long long)(int32_t)(((uint32_t)state.dx << 16) | (uint32_t)state.ax);
+        }
+        if (d == 0)
+        {
+            raiseRuntimeError(state, "divisione per zero: il divisore di " + name + " vale 0.");
+            return;
+        }
+        long long quotient = dividend / d;
+        bool fits = (quotient >= 0 && quotient <= 0xFFFF);
+        if (isSigned)
+        {
+            fits = (quotient >= -32768 && quotient <= 32767);
+        }
+        if (fits == false)
+        {
+            raiseRuntimeError(state, "overflow nella divisione, il quoziente non sta in AX. Con " + name +
+                                         " a 16 bit il dividendo e' DX:AX: ricordati di azzerare DX prima (es. XOR DX, DX) o di usare CWD.");
+            return;
+        }
+        state.ax = (uint16_t)(quotient & 0xFFFF);
+        state.dx = (uint16_t)((dividend % d) & 0xFFFF);
+    }
+
+    bool executeArithmetic(MachineState &state, const CodeSegment &line, int size)
+    {
+        bool isByte = (size == 1);
         if (line.opcode == OP_ADD || line.opcode == OP_ADC)
         {
-            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
-            int a = Operands::readOperand(state, line.operand1, line.op1Type);
-            int b = Operands::readOperand(state, line.operand2, line.op2Type);
             int carryIn = 0;
             if (line.opcode == OP_ADC && state.carryFlag)
             {
                 carryIn = 1;
             }
-            int result = a + b + carryIn;
-            Flags::updateAddFlags(state, a, b + carryIn, result, isByte);
-            Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            int result = Flags::add(state, readFirst(state, line, size), readSecond(state, line, size), carryIn, isByte);
+            writeFirst(state, line, result, size);
             reportOverflow(state);
             return true;
         }
-        if (line.opcode == OP_SUB || line.opcode == OP_SBB)
+        if (line.opcode == OP_SUB || line.opcode == OP_SBB || line.opcode == OP_CMP)
         {
-            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
-            int a = Operands::readOperand(state, line.operand1, line.op1Type);
-            int b = Operands::readOperand(state, line.operand2, line.op2Type);
             int borrow = 0;
             if (line.opcode == OP_SBB && state.carryFlag)
             {
                 borrow = 1;
             }
-            int result = a - b - borrow;
-            Flags::updateSubFlags(state, a, b + borrow, result, isByte);
-            Operands::writeOperand(state, line.operand1, line.op1Type, result);
-            reportOverflow(state);
+            int result = Flags::subtract(state, readFirst(state, line, size), readSecond(state, line, size), borrow, isByte);
+            if (line.opcode != OP_CMP)
+            {
+                writeFirst(state, line, result, size);
+                reportOverflow(state);
+            }
             return true;
         }
-        if (line.opcode == OP_CMP)
+        if (line.opcode == OP_INC || line.opcode == OP_DEC)
         {
-            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
-            int a = Operands::readOperand(state, line.operand1, line.op1Type);
-            int b = Operands::readOperand(state, line.operand2, line.op2Type);
-            int result = a - b;
-            Flags::updateSubFlags(state, a, b, result, isByte);
-            return true;
-        }
-        if (line.opcode == OP_INC)
-        {
-            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
-            int a = Operands::readOperand(state, line.operand1, line.op1Type);
-            int result = a + 1;
             bool savedCarry = state.carryFlag;
-            Flags::updateAddFlags(state, a, 1, result, isByte);
+            int result = 0;
+            if (line.opcode == OP_INC)
+            {
+                result = Flags::add(state, readFirst(state, line, size), 1, 0, isByte);
+            }
+            else
+            {
+                result = Flags::subtract(state, readFirst(state, line, size), 1, 0, isByte);
+            }
             state.carryFlag = savedCarry;
-            Operands::writeOperand(state, line.operand1, line.op1Type, result);
-            reportOverflow(state);
-            return true;
-        }
-        if (line.opcode == OP_DEC)
-        {
-            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
-            int a = Operands::readOperand(state, line.operand1, line.op1Type);
-            int result = a - 1;
-            bool savedCarry = state.carryFlag;
-            Flags::updateSubFlags(state, a, 1, result, isByte);
-            state.carryFlag = savedCarry;
-            Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            writeFirst(state, line, result, size);
             reportOverflow(state);
             return true;
         }
         if (line.opcode == OP_NEG)
         {
-            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
-            int a = Operands::readOperand(state, line.operand1, line.op1Type);
-            int result = 0 - a;
-            Flags::updateSubFlags(state, 0, a, result, isByte);
-            Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            int result = Flags::subtract(state, 0, readFirst(state, line, size), 0, isByte);
+            writeFirst(state, line, result, size);
             reportOverflow(state);
             return true;
         }
-        if (line.opcode == OP_MUL)
+        if (line.opcode == OP_MUL || line.opcode == OP_IMUL)
         {
-            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
-            int source = Operands::readOperand(state, line.operand1, line.op1Type);
-            if (isByte)
-            {
-                int product = (int)Registers::read8(state, "AL") * (source & 0xFF);
-                Registers::write16(state, "AX", (uint16_t)(product & 0xFFFF));
-                if ((product & 0xFF00) != 0)
-                {
-                    state.carryFlag = true;
-                    state.overflowFlag = true;
-                }
-                else
-                {
-                    state.carryFlag = false;
-                    state.overflowFlag = false;
-                }
-            }
-            else
-            {
-                unsigned int product = (unsigned int)Registers::read16(state, "AX") * (unsigned int)(source & 0xFFFF);
-                Registers::write16(state, "AX", (uint16_t)(product & 0xFFFF));
-                Registers::write16(state, "DX", (uint16_t)((product >> 16) & 0xFFFF));
-                if (((product >> 16) & 0xFFFF) != 0)
-                {
-                    state.carryFlag = true;
-                    state.overflowFlag = true;
-                }
-                else
-                {
-                    state.carryFlag = false;
-                    state.overflowFlag = false;
-                }
-            }
-            reportOverflow(state);
+            executeMultiply(state, line, size);
             return true;
         }
-        if (line.opcode == OP_IMUL)
+        if (line.opcode == OP_DIV || line.opcode == OP_IDIV)
         {
-            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
-            int source = Operands::readOperand(state, line.operand1, line.op1Type);
-            if (isByte)
-            {
-                int product = (int)(int8_t)Registers::read8(state, "AL") * (int)(int8_t)(source & 0xFF);
-                Registers::write16(state, "AX", (uint16_t)(product & 0xFFFF));
-            }
-            else
-            {
-                int product = (int)(int16_t)Registers::read16(state, "AX") * (int)(int16_t)(source & 0xFFFF);
-                Registers::write16(state, "AX", (uint16_t)(product & 0xFFFF));
-                Registers::write16(state, "DX", (uint16_t)((product >> 16) & 0xFFFF));
-            }
-            return true;
-        }
-        if (line.opcode == OP_DIV)
-        {
-            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
-            int divisor = Operands::readOperand(state, line.operand1, line.op1Type);
-            if (isByte)
-            {
-                int d = divisor & 0xFF;
-                if (d == 0)
-                {
-                    raiseRuntimeError(state, "divisione per zero");
-                    return true;
-                }
-                int dividend = (int)Registers::read16(state, "AX");
-                int quotient = dividend / d;
-                if (quotient > 0xFF)
-                {
-                    raiseRuntimeError(state, "overflow nella divisione (quoziente troppo grande)");
-                    return true;
-                }
-                Registers::write8(state, "AL", (uint8_t)quotient);
-                Registers::write8(state, "AH", (uint8_t)(dividend % d));
-            }
-            else
-            {
-                unsigned int d = (unsigned int)(divisor & 0xFFFF);
-                if (d == 0)
-                {
-                    raiseRuntimeError(state, "divisione per zero");
-                    return true;
-                }
-                unsigned int dividend = ((unsigned int)Registers::read16(state, "DX") << 16) | (unsigned int)Registers::read16(state, "AX");
-                unsigned int quotient = dividend / d;
-                if (quotient > 0xFFFF)
-                {
-                    raiseRuntimeError(state, "overflow nella divisione (quoziente troppo grande)");
-                    return true;
-                }
-                Registers::write16(state, "AX", (uint16_t)quotient);
-                Registers::write16(state, "DX", (uint16_t)(dividend % d));
-            }
-            return true;
-        }
-        if (line.opcode == OP_IDIV)
-        {
-            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
-            int divisor = Operands::readOperand(state, line.operand1, line.op1Type);
-            if (isByte)
-            {
-                int d = (int)(int8_t)(divisor & 0xFF);
-                if (d == 0)
-                {
-                    raiseRuntimeError(state, "divisione per zero");
-                    return true;
-                }
-                int dividend = (int)(int16_t)Registers::read16(state, "AX");
-                int quotient = dividend / d;
-                if (quotient < -128 || quotient > 127)
-                {
-                    raiseRuntimeError(state, "overflow nella divisione (quoziente fuori range)");
-                    return true;
-                }
-                Registers::write8(state, "AL", (uint8_t)quotient);
-                Registers::write8(state, "AH", (uint8_t)(dividend % d));
-            }
-            else
-            {
-                int d = (int)(int16_t)(divisor & 0xFFFF);
-                if (d == 0)
-                {
-                    raiseRuntimeError(state, "divisione per zero");
-                    return true;
-                }
-                int dividend = (int)((((unsigned int)Registers::read16(state, "DX")) << 16) | (unsigned int)Registers::read16(state, "AX"));
-                int quotient = dividend / d;
-                if (quotient < -32768 || quotient > 32767)
-                {
-                    raiseRuntimeError(state, "overflow nella divisione (quoziente fuori range)");
-                    return true;
-                }
-                Registers::write16(state, "AX", (uint16_t)quotient);
-                Registers::write16(state, "DX", (uint16_t)(dividend % d));
-            }
+            executeDivide(state, line, size);
             return true;
         }
         return false;
     }
 
-    bool executeLogic(MachineState &state, const CodeSegment &line)
+    bool executeDecimalAdjust(MachineState &state, const CodeSegment &line)
     {
-        if (line.opcode == OP_AND || line.opcode == OP_OR || line.opcode == OP_XOR)
+        int al = Registers::read8(state, "AL");
+        if (line.opcode == OP_AAA || line.opcode == OP_AAS)
         {
-            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
-            int a = Operands::readOperand(state, line.operand1, line.op1Type);
-            int b = Operands::readOperand(state, line.operand2, line.op2Type);
+            if ((al & 0x0F) > 9 || state.auxiliaryFlag)
+            {
+                int ah = Registers::read8(state, "AH");
+                if (line.opcode == OP_AAA)
+                {
+                    al = al + 6;
+                    ah = ah + 1;
+                }
+                else
+                {
+                    al = al - 6;
+                    ah = ah - 1;
+                }
+                Registers::write8(state, "AH", (uint8_t)(ah & 0xFF));
+                state.auxiliaryFlag = true;
+                state.carryFlag = true;
+            }
+            else
+            {
+                state.auxiliaryFlag = false;
+                state.carryFlag = false;
+            }
+            Registers::write8(state, "AL", (uint8_t)(al & 0x0F));
+            return true;
+        }
+        if (line.opcode == OP_AAM)
+        {
+            Registers::write8(state, "AH", (uint8_t)(al / 10));
+            Registers::write8(state, "AL", (uint8_t)(al % 10));
+            Flags::updateZeroSignParity(state, al % 10, true);
+            return true;
+        }
+        if (line.opcode == OP_AAD)
+        {
+            int result = (Registers::read8(state, "AH") * 10 + al) & 0xFF;
+            Registers::write8(state, "AL", (uint8_t)result);
+            Registers::write8(state, "AH", 0);
+            Flags::updateZeroSignParity(state, result, true);
+            return true;
+        }
+        if (line.opcode == OP_DAA || line.opcode == OP_DAS)
+        {
+            int original = al;
+            bool originalCarry = state.carryFlag;
+            state.carryFlag = false;
+            if ((al & 0x0F) > 9 || state.auxiliaryFlag)
+            {
+                if (line.opcode == OP_DAA)
+                {
+                    al = al + 6;
+                    state.carryFlag = originalCarry || al > 0xFF;
+                }
+                else
+                {
+                    al = al - 6;
+                    state.carryFlag = originalCarry || al < 0;
+                }
+                al = al & 0xFF;
+                state.auxiliaryFlag = true;
+            }
+            else
+            {
+                state.auxiliaryFlag = false;
+            }
+            if (original > 0x99 || originalCarry)
+            {
+                if (line.opcode == OP_DAA)
+                {
+                    al = (al + 0x60) & 0xFF;
+                }
+                else
+                {
+                    al = (al - 0x60) & 0xFF;
+                }
+                state.carryFlag = true;
+            }
+            Registers::write8(state, "AL", (uint8_t)al);
+            Flags::updateZeroSignParity(state, al, true);
+            return true;
+        }
+        return false;
+    }
+
+    bool executeLogic(MachineState &state, const CodeSegment &line, int size)
+    {
+        bool isByte = (size == 1);
+        if (line.opcode == OP_AND || line.opcode == OP_OR || line.opcode == OP_XOR || line.opcode == OP_TEST)
+        {
+            int a = readFirst(state, line, size);
+            int b = readSecond(state, line, size);
             int result = 0;
-            if (line.opcode == OP_AND)
+            if (line.opcode == OP_AND || line.opcode == OP_TEST)
             {
                 result = a & b;
             }
@@ -480,198 +717,260 @@ namespace
             }
             Flags::clearCarryOverflow(state);
             Flags::updateZeroSignParity(state, result, isByte);
-            Operands::writeOperand(state, line.operand1, line.op1Type, result);
+            if (line.opcode != OP_TEST)
+            {
+                writeFirst(state, line, result, size);
+            }
             return true;
         }
         if (line.opcode == OP_NOT)
         {
-            int a = Operands::readOperand(state, line.operand1, line.op1Type);
-            int result = ~a;
-            Operands::writeOperand(state, line.operand1, line.op1Type, result);
-            return true;
-        }
-        if (line.opcode == OP_TEST)
-        {
-            bool isByte = operandIsByte(state, line.operand1, line.op1Type);
-            int a = Operands::readOperand(state, line.operand1, line.op1Type);
-            int b = Operands::readOperand(state, line.operand2, line.op2Type);
-            int result = a & b;
-            Flags::clearCarryOverflow(state);
-            Flags::updateZeroSignParity(state, result, isByte);
+            writeFirst(state, line, ~readFirst(state, line, size), size);
             return true;
         }
         return false;
     }
 
-    int shiftCount(const MachineState &state, const CodeSegment &line)
+    bool executeShift(MachineState &state, const CodeSegment &line, int size)
     {
-        if (line.op2Type == OPERAND_NONE)
-        {
-            return 1;
-        }
-        return Operands::readOperand(state, line.operand2, line.op2Type);
-    }
-
-    bool executeShift(MachineState &state, const CodeSegment &line)
-    {
-        if (line.opcode != OP_SHL && line.opcode != OP_SHR && line.opcode != OP_SAR &&
-            line.opcode != OP_ROL && line.opcode != OP_ROR && line.opcode != OP_RCL &&
-            line.opcode != OP_RCR)
+        if (line.opcode < OP_SHL || line.opcode > OP_RCR)
         {
             return false;
         }
-        bool isByte = operandIsByte(state, line.operand1, line.op1Type);
         int width = 16;
         int mask = 0xFFFF;
         int topMask = 0x8000;
-        if (isByte)
+        if (size == 1)
         {
             width = 8;
             mask = 0xFF;
             topMask = 0x80;
         }
-        int value = Operands::readOperand(state, line.operand1, line.op1Type) & mask;
-        int count = shiftCount(state, line);
+        int original = readFirst(state, line, size) & mask;
+        int value = original;
+        int count = 1;
+        if (line.op2Type != OPERAND_NONE)
+        {
+            count = readSecond(state, line, 1) & 0xFF;
+        }
+        if (count == 0)
+        {
+            return true;
+        }
         for (int iteration = 0; iteration < count; iteration = iteration + 1)
         {
+            int top = 0;
+            if ((value & topMask) != 0)
+            {
+                top = 1;
+            }
+            int bottom = value & 1;
+            int oldCarry = 0;
+            if (state.carryFlag)
+            {
+                oldCarry = 1;
+            }
             if (line.opcode == OP_SHL)
             {
-                if ((value & topMask) != 0)
-                {
-                    state.carryFlag = true;
-                }
-                else
-                {
-                    state.carryFlag = false;
-                }
+                state.carryFlag = (top != 0);
                 value = (value << 1) & mask;
             }
             else if (line.opcode == OP_SHR)
             {
-                if ((value & 1) != 0)
-                {
-                    state.carryFlag = true;
-                }
-                else
-                {
-                    state.carryFlag = false;
-                }
-                value = (value & mask) >> 1;
+                state.carryFlag = (bottom != 0);
+                value = value >> 1;
             }
             else if (line.opcode == OP_SAR)
             {
-                if ((value & 1) != 0)
-                {
-                    state.carryFlag = true;
-                }
-                else
-                {
-                    state.carryFlag = false;
-                }
-                bool negative = (value & topMask) != 0;
-                value = (value & mask) >> 1;
-                if (negative)
-                {
-                    value = value | topMask;
-                }
+                state.carryFlag = (bottom != 0);
+                value = (value >> 1) | (value & topMask);
             }
             else if (line.opcode == OP_ROL)
             {
-                int top = 0;
-                if ((value & topMask) != 0)
-                {
-                    top = 1;
-                }
                 value = ((value << 1) | top) & mask;
-                if (top != 0)
-                {
-                    state.carryFlag = true;
-                }
-                else
-                {
-                    state.carryFlag = false;
-                }
+                state.carryFlag = (top != 0);
             }
             else if (line.opcode == OP_ROR)
             {
-                int bottom = value & 1;
                 value = ((value >> 1) | (bottom << (width - 1))) & mask;
-                if (bottom != 0)
-                {
-                    state.carryFlag = true;
-                }
-                else
-                {
-                    state.carryFlag = false;
-                }
+                state.carryFlag = (bottom != 0);
             }
             else if (line.opcode == OP_RCL)
             {
-                int oldCarry = 0;
-                if (state.carryFlag)
-                {
-                    oldCarry = 1;
-                }
-                int top = 0;
-                if ((value & topMask) != 0)
-                {
-                    top = 1;
-                }
                 value = ((value << 1) | oldCarry) & mask;
-                if (top != 0)
-                {
-                    state.carryFlag = true;
-                }
-                else
-                {
-                    state.carryFlag = false;
-                }
+                state.carryFlag = (top != 0);
             }
-            else if (line.opcode == OP_RCR)
+            else
             {
-                int oldCarry = 0;
-                if (state.carryFlag)
-                {
-                    oldCarry = 1;
-                }
-                int bottom = value & 1;
                 value = ((value >> 1) | (oldCarry << (width - 1))) & mask;
-                if (bottom != 0)
-                {
-                    state.carryFlag = true;
-                }
-                else
-                {
-                    state.carryFlag = false;
-                }
+                state.carryFlag = (bottom != 0);
             }
         }
-        Flags::updateZeroSignParity(state, value, isByte);
-        Operands::writeOperand(state, line.operand1, line.op1Type, value);
+        bool resultTop = ((value & topMask) != 0);
+        bool resultNextTop = ((value & (topMask >> 1)) != 0);
+        if (line.opcode == OP_SHL || line.opcode == OP_ROL || line.opcode == OP_RCL)
+        {
+            state.overflowFlag = (resultTop != state.carryFlag);
+        }
+        else if (line.opcode == OP_SHR)
+        {
+            state.overflowFlag = ((original & topMask) != 0);
+        }
+        else if (line.opcode == OP_SAR)
+        {
+            state.overflowFlag = false;
+        }
+        else
+        {
+            state.overflowFlag = (resultTop != resultNextTop);
+        }
+        if (line.opcode == OP_SHL || line.opcode == OP_SHR || line.opcode == OP_SAR)
+        {
+            Flags::updateZeroSignParity(state, value, size == 1);
+        }
+        writeFirst(state, line, value, size);
         return true;
     }
 
-    void jumpTo(ExecutionContext &ctx, MachineState &state, const std::string &label)
+    bool stringStep(MachineState &state, OpCode opcode)
     {
-        std::string upper = Tokens::toUpper(label);
-        std::map<std::string, int>::const_iterator found = ctx.labels.find(upper);
-        if (found != ctx.labels.end())
+        int size = 2;
+        if (opcode == OP_MOVSB || opcode == OP_LODSB || opcode == OP_STOSB || opcode == OP_CMPSB || opcode == OP_SCASB)
         {
-            state.currentInstruction = firstExecutable(ctx.code, found->second);
+            size = 1;
         }
+        int delta = size;
+        if (state.directionFlag)
+        {
+            delta = -size;
+        }
+        bool usesSource = (opcode == OP_MOVSB || opcode == OP_MOVSW || opcode == OP_LODSB || opcode == OP_LODSW ||
+                           opcode == OP_CMPSB || opcode == OP_CMPSW);
+        bool usesDestination = (opcode != OP_LODSB && opcode != OP_LODSW);
+        Operands::MemoryReference source;
+        source.offset = state.si;
+        source.size = size;
+        source.inStack = false;
+        source.hasVariable = false;
+        Operands::MemoryReference destination = source;
+        destination.offset = state.di;
+        if (usesSource && Operands::isAccessValid(state, source, size) == false)
+        {
+            raiseRuntimeError(state, "l'istruzione su stringa legge fuori dai dati: SI = " + hexText(state.si, 4) + ".");
+            return false;
+        }
+        if (usesDestination && Operands::isAccessValid(state, destination, size) == false)
+        {
+            raiseRuntimeError(state, "l'istruzione su stringa scrive fuori dai dati: DI = " + hexText(state.di, 4) + ".");
+            return false;
+        }
+        int sourceValue = 0;
+        int destinationValue = 0;
+        if (usesSource)
+        {
+            sourceValue = Memory::readByteAtOffset(state, source.offset);
+            if (size == 2)
+            {
+                sourceValue = Memory::readWordAtOffset(state, source.offset);
+            }
+        }
+        if (usesDestination)
+        {
+            destinationValue = Memory::readByteAtOffset(state, destination.offset);
+            if (size == 2)
+            {
+                destinationValue = Memory::readWordAtOffset(state, destination.offset);
+            }
+        }
+        int accumulator = state.ax;
+        if (size == 1)
+        {
+            accumulator = Registers::read8(state, "AL");
+        }
+        if (opcode == OP_MOVSB || opcode == OP_MOVSW || opcode == OP_STOSB || opcode == OP_STOSW)
+        {
+            int value = sourceValue;
+            if (opcode == OP_STOSB || opcode == OP_STOSW)
+            {
+                value = accumulator;
+            }
+            if (size == 1)
+            {
+                Memory::writeByteAtOffset(state, destination.offset, (uint8_t)(value & 0xFF));
+            }
+            else
+            {
+                Memory::writeWordAtOffset(state, destination.offset, (uint16_t)(value & 0xFFFF));
+            }
+        }
+        else if (opcode == OP_LODSB)
+        {
+            Registers::write8(state, "AL", (uint8_t)sourceValue);
+        }
+        else if (opcode == OP_LODSW)
+        {
+            state.ax = (uint16_t)sourceValue;
+        }
+        else if (opcode == OP_CMPSB || opcode == OP_CMPSW)
+        {
+            Flags::subtract(state, sourceValue, destinationValue, 0, size == 1);
+        }
+        else
+        {
+            Flags::subtract(state, accumulator, destinationValue, 0, size == 1);
+        }
+        if (usesSource)
+        {
+            state.si = (uint16_t)((state.si + delta) & 0xFFFF);
+        }
+        if (usesDestination)
+        {
+            state.di = (uint16_t)((state.di + delta) & 0xFFFF);
+        }
+        return true;
     }
 
-    bool isConditionalJump(OpCode opcode)
+    bool executeString(MachineState &state, const CodeSegment &line)
     {
-        if (opcode == OP_JE || opcode == OP_JNE || opcode == OP_JZ || opcode == OP_JNZ ||
-            opcode == OP_JG || opcode == OP_JGE || opcode == OP_JL || opcode == OP_JLE ||
-            opcode == OP_JA || opcode == OP_JAE || opcode == OP_JB || opcode == OP_JBE ||
-            opcode == OP_JC || opcode == OP_JNC || opcode == OP_JO || opcode == OP_JNO ||
-            opcode == OP_JS || opcode == OP_JNS)
+        if (Tokens::isStringOpcode(line.opcode) == false)
         {
+            return false;
+        }
+        if (line.prefix.empty())
+        {
+            stringStep(state, line.opcode);
             return true;
         }
-        return false;
+        bool comparing = (line.opcode == OP_CMPSB || line.opcode == OP_CMPSW || line.opcode == OP_SCASB || line.opcode == OP_SCASW);
+        while (state.cx != 0)
+        {
+            if (stringStep(state, line.opcode) == false)
+            {
+                return true;
+            }
+            state.cx = (uint16_t)(state.cx - 1);
+            if (comparing && line.prefix == "REPE" && state.zeroFlag == false)
+            {
+                break;
+            }
+            if (comparing && line.prefix == "REPNE" && state.zeroFlag)
+            {
+                break;
+            }
+        }
+        return true;
+    }
+
+    bool jumpTo(ExecutionContext &ctx, MachineState &state, const std::string &label)
+    {
+        std::map<std::string, int>::const_iterator found = ctx.labels.find(Tokens::toUpper(Tokens::trim(label)));
+        if (found == ctx.labels.end())
+        {
+            raiseRuntimeError(state, "etichetta non trovata: " + label + ".");
+            return false;
+        }
+        state.currentInstruction = firstExecutable(ctx.code, found->second);
+        return true;
     }
 
     bool conditionMet(const MachineState &state, OpCode opcode)
@@ -732,6 +1031,18 @@ namespace
         {
             return state.carryFlag || state.zeroFlag;
         }
+        if (opcode == OP_JP)
+        {
+            return state.parityFlag;
+        }
+        if (opcode == OP_JNP)
+        {
+            return state.parityFlag == false;
+        }
+        if (opcode == OP_JCXZ)
+        {
+            return state.cx == 0;
+        }
         return false;
     }
 
@@ -751,7 +1062,7 @@ namespace
             jumpTo(ctx, state, line.operand1);
             return true;
         }
-        if (isConditionalJump(line.opcode))
+        if ((line.opcode >= OP_JE && line.opcode <= OP_JNS) || line.opcode == OP_JP || line.opcode == OP_JNP || line.opcode == OP_JCXZ)
         {
             if (conditionMet(state, line.opcode))
             {
@@ -759,12 +1070,19 @@ namespace
             }
             return true;
         }
-        if (line.opcode == OP_LOOP)
+        if (line.opcode == OP_LOOP || line.opcode == OP_LOOPE || line.opcode == OP_LOOPNE)
         {
-            uint16_t counter = Registers::read16(state, "CX");
-            counter = (uint16_t)(counter - 1);
-            Registers::write16(state, "CX", counter);
-            if (counter != 0)
+            state.cx = (uint16_t)(state.cx - 1);
+            bool repeat = (state.cx != 0);
+            if (line.opcode == OP_LOOPE)
+            {
+                repeat = repeat && state.zeroFlag;
+            }
+            if (line.opcode == OP_LOOPNE)
+            {
+                repeat = repeat && state.zeroFlag == false;
+            }
+            if (repeat)
             {
                 jumpTo(ctx, state, line.operand1);
             }
@@ -772,27 +1090,112 @@ namespace
         }
         if (line.opcode == OP_CALL)
         {
-            if ((int)state.sp < 2)
+            if (pushValue(state, fallthrough, "CALL"))
             {
-                raiseRuntimeError(state, "stack pieno, CALL non eseguibile");
-                return true;
+                jumpTo(ctx, state, line.operand1);
             }
-            Memory::pushWord(state, (uint16_t)fallthrough);
-            jumpTo(ctx, state, line.operand1);
             return true;
         }
         if (line.opcode == OP_RET)
         {
-            if ((int)state.sp + 2 > (int)state.stack.size())
+            int target = 0;
+            if (popValue(state, target, "RET") == false)
             {
-                raiseRuntimeError(state, "stack vuoto, RET senza CALL");
                 return true;
             }
-            int target = (int)Memory::popWord(state);
+            if (target < 0 || target > (int)ctx.code.size())
+            {
+                raiseRuntimeError(state, "RET ha letto dallo stack un indirizzo di ritorno non valido (" + hexText(target, 4) +
+                                             "). Controlla che PUSH e POP nella procedura siano bilanciati.");
+                return true;
+            }
+            if (line.op1Type != OPERAND_NONE)
+            {
+                int extra = readFirst(state, line, 2);
+                state.sp = (uint16_t)((state.sp + extra) & 0xFFFF);
+            }
             state.currentInstruction = target;
             return true;
         }
         return false;
+    }
+
+    bool takeInputChar(MachineState &state, char &character)
+    {
+        if (state.inputPosition >= (int)state.inputBuffer.size())
+        {
+            state.waitingForInput = true;
+            return false;
+        }
+        character = state.inputBuffer[state.inputPosition];
+        state.inputPosition = state.inputPosition + 1;
+        return true;
+    }
+
+    void printString(MachineState &state)
+    {
+        int offset = (int)state.dx;
+        std::string text;
+        while (true)
+        {
+            if (Memory::isValidDataOffset(state, offset) == false)
+            {
+                state.outputBuffer += text;
+                raiseRuntimeError(state, "INT 21h/09h: la stringa non termina con '$'. Aggiungi '$' alla fine (es. msg DB \"Ciao$\") e usa MOV DX, OFFSET msg.");
+                return;
+            }
+            char character = (char)Memory::readByteAtOffset(state, offset);
+            if (character == '$')
+            {
+                break;
+            }
+            text.push_back(character);
+            offset = offset + 1;
+        }
+        state.outputBuffer += text;
+    }
+
+    void readLine(MachineState &state)
+    {
+        int base = (int)state.dx;
+        if (Memory::isValidDataOffset(state, base) == false || Memory::isValidDataOffset(state, base + 1) == false)
+        {
+            raiseRuntimeError(state, "INT 21h/0Ah: DX deve puntare a un buffer (es. buf DB 20, ?, 20 DUP(?)).");
+            return;
+        }
+        if (state.inputPosition >= (int)state.inputBuffer.size())
+        {
+            state.waitingForInput = true;
+            return;
+        }
+        int maxLength = Memory::readByteAtOffset(state, base);
+        std::string lineRead;
+        while (state.inputPosition < (int)state.inputBuffer.size())
+        {
+            char character = state.inputBuffer[state.inputPosition];
+            state.inputPosition = state.inputPosition + 1;
+            if (character == '\r' || character == '\n')
+            {
+                break;
+            }
+            lineRead.push_back(character);
+        }
+        int capacity = maxLength - 1;
+        if (capacity < 0)
+        {
+            capacity = 0;
+        }
+        if ((int)lineRead.size() > capacity)
+        {
+            lineRead = lineRead.substr(0, capacity);
+        }
+        Memory::writeByteAtOffset(state, base + 1, (uint8_t)lineRead.size());
+        for (int index = 0; index < (int)lineRead.size(); index = index + 1)
+        {
+            Memory::writeByteAtOffset(state, base + 2 + index, (uint8_t)lineRead[index]);
+        }
+        Memory::writeByteAtOffset(state, base + 2 + (int)lineRead.size(), 0x0D);
+        state.outputBuffer += lineRead;
     }
 
     bool executeInterrupt(MachineState &state, const CodeSegment &line)
@@ -801,7 +1204,7 @@ namespace
         {
             return false;
         }
-        int number = Operands::readOperand(state, line.operand1, line.op1Type);
+        int number = readFirst(state, line, 1) & 0xFF;
         if (number == 0x20)
         {
             state.halted = true;
@@ -809,110 +1212,70 @@ namespace
         }
         if (number != 0x21)
         {
+            appendMessage(state, "Avviso: INT " + hexText(number, 2) + " non e' supportato dal simulatore (sono disponibili INT 21h e INT 20h).");
             return true;
         }
         int service = Registers::read8(state, "AH");
-        if (service == 0x4C)
+        char character = 0;
+        if (service == 0x4C || service == 0x00)
         {
             state.halted = true;
-            return true;
         }
-        if (service == 0x02)
+        else if (service == 0x02)
         {
-            char character = (char)Registers::read8(state, "DL");
-            state.outputBuffer.push_back(character);
-            return true;
+            state.outputBuffer.push_back((char)Registers::read8(state, "DL"));
+            Registers::write8(state, "AL", Registers::read8(state, "DL"));
         }
-        if (service == 0x09)
+        else if (service == 0x06)
         {
-            int offset = (int)Registers::read16(state, "DX");
-            int varIndex = 0;
-            if (Memory::findVariableByOffset(state, offset, varIndex))
+            int dl = Registers::read8(state, "DL");
+            if (dl != 0xFF)
             {
-                const Variable &var = state.variables[varIndex];
-                int start = offset - var.offset;
-                for (int index = start; index < (int)var.bytes.size(); index = index + 1)
+                state.outputBuffer.push_back((char)dl);
+                Registers::write8(state, "AL", (uint8_t)dl);
+            }
+            else if (state.inputPosition < (int)state.inputBuffer.size())
+            {
+                takeInputChar(state, character);
+                Registers::write8(state, "AL", (uint8_t)character);
+                state.zeroFlag = false;
+            }
+            else
+            {
+                Registers::write8(state, "AL", 0);
+                state.zeroFlag = true;
+            }
+        }
+        else if (service == 0x09)
+        {
+            printString(state);
+        }
+        else if (service == 0x01)
+        {
+            if (takeInputChar(state, character))
+            {
+                Registers::write8(state, "AL", (uint8_t)character);
+                if (character != '\r')
                 {
-                    char character = (char)var.bytes[index];
-                    if (character == '$')
-                    {
-                        break;
-                    }
                     state.outputBuffer.push_back(character);
                 }
             }
-            return true;
         }
-        if (service == 0x01)
+        else if (service == 0x07 || service == 0x08)
         {
-            if (state.inputPosition < (int)state.inputBuffer.size())
+            if (takeInputChar(state, character))
             {
-                char character = state.inputBuffer[state.inputPosition];
-                state.inputPosition = state.inputPosition + 1;
-                Registers::write8(state, "AL", (uint8_t)character);
-                state.outputBuffer.push_back(character);
-            }
-            else
-            {
-                state.waitingForInput = true;
-            }
-            return true;
-        }
-        if (service == 0x08 || service == 0x07)
-        {
-            if (state.inputPosition < (int)state.inputBuffer.size())
-            {
-                char character = state.inputBuffer[state.inputPosition];
-                state.inputPosition = state.inputPosition + 1;
                 Registers::write8(state, "AL", (uint8_t)character);
             }
-            else
-            {
-                state.waitingForInput = true;
-            }
-            return true;
         }
-        if (service == 0x0A)
+        else if (service == 0x0A)
         {
-            int offset = (int)Registers::read16(state, "DX");
-            int varIndex = 0;
-            if (Memory::findVariableByOffset(state, offset, varIndex) == false)
-            {
-                return true;
-            }
-            Variable &var = state.variables[varIndex];
-            int base = offset - var.offset;
-            if (base + 1 >= (int)var.bytes.size())
-            {
-                return true;
-            }
-            int maxLength = var.bytes[base];
-            std::string lineRead;
-            while (state.inputPosition < (int)state.inputBuffer.size())
-            {
-                char character = state.inputBuffer[state.inputPosition];
-                state.inputPosition = state.inputPosition + 1;
-                if (character == '\n')
-                {
-                    break;
-                }
-                lineRead.push_back(character);
-            }
-            if ((int)lineRead.size() > maxLength)
-            {
-                lineRead = lineRead.substr(0, maxLength);
-            }
-            var.bytes[base + 1] = (uint8_t)lineRead.size();
-            for (int index = 0; index < (int)lineRead.size(); index = index + 1)
-            {
-                int position = base + 2 + index;
-                if (position < (int)var.bytes.size())
-                {
-                    var.bytes[position] = (uint8_t)lineRead[index];
-                }
-            }
-            state.outputBuffer += lineRead;
-            return true;
+            readLine(state);
+        }
+        else
+        {
+            appendMessage(state, "Avviso: servizio INT 21h con AH = " + hexText(service, 2) +
+                                     " non supportato (disponibili: 01h, 02h, 06h, 07h, 08h, 09h, 0Ah, 4Ch).");
         }
         return true;
     }
@@ -920,19 +1283,36 @@ namespace
     void executeInstruction(ExecutionContext &ctx, MachineState &state, const CodeSegment &line, int fallthrough)
     {
         state.currentInstruction = fallthrough;
-        if (executeDataMove(state, line))
+        int size = instructionSize(state, line);
+        if (checkOperands(state, line, size) == false)
         {
             return;
         }
-        if (executeArithmetic(state, line))
+        if (executeDataMove(state, line, size))
         {
             return;
         }
-        if (executeLogic(state, line))
+        if (executeFlagControl(state, line))
         {
             return;
         }
-        if (executeShift(state, line))
+        if (executeArithmetic(state, line, size))
+        {
+            return;
+        }
+        if (executeDecimalAdjust(state, line))
+        {
+            return;
+        }
+        if (executeLogic(state, line, size))
+        {
+            return;
+        }
+        if (executeShift(state, line, size))
+        {
+            return;
+        }
+        if (executeString(state, line))
         {
             return;
         }
@@ -940,10 +1320,7 @@ namespace
         {
             return;
         }
-        if (executeInterrupt(state, line))
-        {
-            return;
-        }
+        executeInterrupt(state, line);
     }
 }
 
@@ -958,10 +1335,18 @@ void Executor::init(ExecutionContext &ctx, const ParseResult &parseResult)
             ctx.labels[Tokens::toUpper(ctx.code[index].labelName)] = (int)index;
         }
     }
-    MachineState state;
-    initMachineState(state, parseResult);
+    int entryIndex = 0;
+    if (parseResult.entryLabel.empty() == false)
+    {
+        std::map<std::string, int>::const_iterator found = ctx.labels.find(Tokens::toUpper(parseResult.entryLabel));
+        if (found != ctx.labels.end())
+        {
+            entryIndex = found->second;
+        }
+    }
+    initMachineState(ctx.initialState, parseResult, entryIndex);
     ctx.history.clear();
-    ctx.history.push_back(state);
+    ctx.history.push_back(ctx.initialState);
 }
 
 bool Executor::step(ExecutionContext &ctx)
@@ -975,10 +1360,11 @@ bool Executor::step(ExecutionContext &ctx)
     if (state.currentInstruction >= (int)ctx.code.size())
     {
         state.halted = true;
+        appendMessage(state, "Avviso: il programma e' arrivato alla fine del codice senza terminare. Chiudi il programma con MOV AH, 4Ch e INT 21h.");
         ctx.history.push_back(state);
         return false;
     }
-    CodeSegment line = ctx.code[state.currentInstruction];
+    const CodeSegment &line = ctx.code[state.currentInstruction];
     int fallthrough = firstExecutable(ctx.code, state.currentInstruction + 1);
     executeInstruction(ctx, state, line, fallthrough);
     if (state.waitingForInput)
@@ -988,11 +1374,11 @@ bool Executor::step(ExecutionContext &ctx)
     }
     state.ip = (uint16_t)state.currentInstruction;
     ctx.history.push_back(state);
-    if (state.halted)
+    if ((int)ctx.history.size() > HISTORY_LIMIT)
     {
-        return false;
+        ctx.history.pop_front();
     }
-    return true;
+    return state.halted == false;
 }
 
 bool Executor::stepBack(ExecutionContext &ctx)
@@ -1011,9 +1397,44 @@ void Executor::reset(ExecutionContext &ctx)
     {
         return;
     }
-    MachineState first = ctx.history[0];
     ctx.history.clear();
-    ctx.history.push_back(first);
+    ctx.history.push_back(ctx.initialState);
+}
+
+int Executor::run(ExecutionContext &ctx, int maxSteps)
+{
+    int executed = 0;
+    while (executed < maxSteps)
+    {
+        const MachineState &top = ctx.history.back();
+        if (top.halted || top.waitingForInput)
+        {
+            return executed;
+        }
+        step(ctx);
+        executed = executed + 1;
+    }
+    MachineState &top = ctx.history.back();
+    if (top.halted == false && top.waitingForInput == false)
+    {
+        appendMessage(top, "Avviso: esecuzione fermata dopo " + std::to_string(maxSteps) +
+                               " istruzioni. Forse il programma contiene un ciclo infinito.");
+    }
+    return executed;
+}
+
+void Executor::provideInput(ExecutionContext &ctx, const std::string &text)
+{
+    MachineState &top = ctx.history.back();
+    if (text.empty())
+    {
+        top.inputBuffer += "\r";
+    }
+    else
+    {
+        top.inputBuffer += text;
+    }
+    top.waitingForInput = false;
 }
 
 const MachineState &Executor::current(const ExecutionContext &ctx)

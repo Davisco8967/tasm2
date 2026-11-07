@@ -65,7 +65,7 @@ endif()
 
 if(TASM2_TESTS)
     enable_testing()
-    add_executable(tasm2_tests tests/test_logic.cpp)
+    add_executable(tasm2_tests tests/test_logic.cpp tests/test_engine.cpp)
     target_link_libraries(tasm2_tests tasm2_app)
     add_test(NAME logic COMMAND tasm2_tests)
 endif()

@@ -176,8 +176,7 @@ static bool isIgnorableDotDirective(const std::string &upperLine)
     std::string token = firstToken(upperLine);
     const char *list[] = {
         ".386", ".386P", ".486", ".486P", ".586", ".586P", ".8086", ".186",
-        ".286", ".287", ".387", ".STARTUP", ".EXIT", ".CONST", ".DATA?",
-        ".FARDATA", ".FARDATA?", ".LIST", ".NOLIST", ".RADIX", ".SEQ", ".ALPHA"};
+        ".286", ".287", ".387", ".STARTUP", ".EXIT", ".LIST", ".NOLIST", ".RADIX", ".SEQ", ".ALPHA"};
     int count = (int)(sizeof(list) / sizeof(list[0]));
     return matchesAny(token, list, count);
 }
@@ -189,7 +188,8 @@ static bool isIgnorableDirective(const std::string &withoutComment)
     const char *firstList[] = {
         "END", "ASSUME", "ORG", "PUBLIC", "EXTRN", "EXTERN", "INCLUDE",
         "INCLUDELIB", "TITLE", "SUBTITLE", "NAME", "PAGE", "GROUP", "EVEN",
-        "ALIGN", "COMMENT"};
+        "ALIGN", "COMMENT", "MODEL", "IDEAL", "MASM", "P8086", "P186", "P286", "JUMPS", "NOJUMPS",
+        "LOCALS", "NOLOCALS", "ENDP"};
     int firstCount = (int)(sizeof(firstList) / sizeof(firstList[0]));
     if (matchesAny(first, firstList, firstCount))
     {
@@ -230,6 +230,78 @@ static void checkDataValueOverflow(ParseResult &result, const std::string &value
     }
 }
 
+static std::vector<std::string> splitDataElements(const std::string &text)
+{
+    std::vector<std::string> parts;
+    std::string current;
+    char quote = 0;
+    int depth = 0;
+    for (size_t index = 0; index < text.size(); index = index + 1)
+    {
+        char currentChar = text[index];
+        if (quote != 0)
+        {
+            if (currentChar == quote)
+            {
+                quote = 0;
+            }
+            current += currentChar;
+            continue;
+        }
+        if (currentChar == '\'' || currentChar == '"')
+        {
+            quote = currentChar;
+        }
+        else if (currentChar == '(')
+        {
+            depth = depth + 1;
+        }
+        else if (currentChar == ')')
+        {
+            depth = depth - 1;
+        }
+        else if (currentChar == ',' && depth == 0)
+        {
+            parts.push_back(Tokens::trim(current));
+            current = "";
+            continue;
+        }
+        current += currentChar;
+    }
+    parts.push_back(Tokens::trim(current));
+    return parts;
+}
+
+static int parseDup(const std::string &element, long &outCount, std::string &outValue)
+{
+    if (element.empty() || element[0] == '\'' || element[0] == '"')
+    {
+        return 0;
+    }
+    std::string upper = Tokens::toUpper(element);
+    size_t dupPos = upper.find("DUP");
+    if (dupPos == std::string::npos)
+    {
+        return 0;
+    }
+    std::string countPart = Tokens::trim(element.substr(0, dupPos));
+    std::string afterDup = Tokens::trim(element.substr(dupPos + 3));
+    size_t openParen = afterDup.find('(');
+    size_t closeParen = afterDup.rfind(')');
+    bool ok = false;
+    outCount = parseInteger(countPart, ok);
+    if (ok == false || openParen != 0 || closeParen == std::string::npos || closeParen < openParen)
+    {
+        return -1;
+    }
+    outValue = Tokens::trim(afterDup.substr(openParen + 1, closeParen - openParen - 1));
+    if (outValue.empty())
+    {
+        return -1;
+    }
+    return 1;
+}
+
 static void parseDataLine(ParseResult &result, const std::string &line, int lineNumber,
                           const std::string &rawLine)
 {
@@ -242,6 +314,12 @@ static void parseDataLine(ParseResult &result, const std::string &line, int line
     }
     std::string name = working.substr(0, firstSpace);
     std::string afterName = Tokens::trim(working.substr(firstSpace));
+    std::string upperName = Tokens::toUpper(name);
+    if (upperName == "DB" || upperName == "DW" || upperName == "DD")
+    {
+        afterName = working;
+        name = "";
+    }
     size_t secondSpace = afterName.find_first_of(" \t");
     std::string directiveToken;
     std::string rest;
@@ -291,6 +369,7 @@ static void parseDataLine(ParseResult &result, const std::string &line, int line
     segment.isDup = false;
     segment.dupCount = 0;
     segment.dupValue = "";
+    segment.lineNumber = lineNumber;
 
     if (rest == "?")
     {
@@ -299,51 +378,71 @@ static void parseDataLine(ParseResult &result, const std::string &line, int line
         return;
     }
 
-    bool startsWithQuote = (rest[0] == '\'' || rest[0] == '"');
-    std::string upperRest = Tokens::toUpper(rest);
-    size_t dupPos = upperRest.find("DUP");
-    if (startsWithQuote == false && dupPos != std::string::npos)
+    std::vector<std::string> elements = splitDataElements(rest);
+    for (size_t index = 0; index < elements.size(); index = index + 1)
     {
-        std::string countPart = Tokens::trim(rest.substr(0, dupPos));
-        std::string afterDup = Tokens::trim(rest.substr(dupPos + 3));
-        size_t openParen = afterDup.find('(');
-        size_t closeParen = afterDup.rfind(')');
-        bool ok = false;
-        long countValue = parseInteger(countPart, ok);
-        if (ok == false || openParen == std::string::npos || closeParen == std::string::npos || closeParen < openParen)
+        if (elements[index].empty())
         {
-            addError(result, lineNumber, rawLine, "Sintassi array non valida", ERR_BAD_ARRAY);
+            addError(result, lineNumber, rawLine, "Sintassi array non valida: c'e' una virgola di troppo", ERR_BAD_ARRAY);
             return;
         }
-        std::string dupValue = Tokens::trim(afterDup.substr(openParen + 1, closeParen - openParen - 1));
+    }
+    bool hasDup = false;
+    for (size_t index = 0; index < elements.size(); index = index + 1)
+    {
+        long count = 0;
+        std::string value;
+        int dupState = parseDup(elements[index], count, value);
+        if (dupState < 0)
+        {
+            addError(result, lineNumber, rawLine, "Sintassi DUP non valida: usa ad esempio 10 DUP(0)", ERR_BAD_ARRAY);
+            return;
+        }
+        if (dupState > 0)
+        {
+            hasDup = true;
+        }
+    }
+    if (hasDup && elements.size() == 1)
+    {
+        long count = 0;
+        std::string dupValue;
+        parseDup(elements[0], count, dupValue);
         segment.isDup = true;
-        segment.dupCount = (int)countValue;
+        segment.dupCount = (int)count;
         segment.dupValue = dupValue;
         segment.kind = Tokens::classifyValue(dupValue);
-        checkDataValueOverflow(result, dupValue, dataType, lineNumber, rawLine);
+        std::vector<std::string> dupElements = splitDataElements(dupValue);
+        for (size_t index = 0; index < dupElements.size(); index = index + 1)
+        {
+            checkDataValueOverflow(result, dupElements[index], dataType, lineNumber, rawLine);
+        }
         result.dataLines.push_back(segment);
         return;
     }
-
-    std::vector<std::string> elements = Tokens::splitByComma(rest);
     if (elements.size() > 1)
     {
-        bool hasEmpty = false;
+        std::vector<std::string> expanded;
         for (size_t index = 0; index < elements.size(); index = index + 1)
         {
-            if (elements[index].empty())
+            long count = 0;
+            std::string value;
+            if (parseDup(elements[index], count, value) > 0)
             {
-                hasEmpty = true;
+                std::vector<std::string> inner = splitDataElements(value);
+                for (long repeat = 0; repeat < count; repeat = repeat + 1)
+                {
+                    expanded.insert(expanded.end(), inner.begin(), inner.end());
+                }
+            }
+            else
+            {
+                expanded.push_back(elements[index]);
             }
         }
-        if (hasEmpty)
-        {
-            addError(result, lineNumber, rawLine, "Sintassi array non valida", ERR_BAD_ARRAY);
-            return;
-        }
         segment.isArray = true;
-        segment.elements = elements;
-        segment.kind = Tokens::classifyValue(elements[0]);
+        segment.elements = expanded;
+        segment.kind = Tokens::classifyValue(expanded[0]);
         for (size_t elementIndex = 0; elementIndex < elements.size(); elementIndex = elementIndex + 1)
         {
             checkDataValueOverflow(result, elements[elementIndex], dataType, lineNumber, rawLine);
@@ -406,11 +505,38 @@ static void parseCodeLine(ParseResult &result, const std::string &line, int line
         rest = Tokens::trim(working.substr(mnemonicSpace));
     }
 
+    std::string prefix;
+    if (Tokens::lookupPrefix(mnemonic, prefix))
+    {
+        if (rest.empty())
+        {
+            addError(result, lineNumber, rawLine, prefix + " deve essere seguito da un'istruzione su stringhe (es. REP MOVSB)", ERR_MISSING_OPERAND);
+            return;
+        }
+        size_t prefixedSpace = rest.find_first_of(" \t");
+        if (prefixedSpace == std::string::npos)
+        {
+            mnemonic = rest;
+            rest = "";
+        }
+        else
+        {
+            mnemonic = rest.substr(0, prefixedSpace);
+            rest = Tokens::trim(rest.substr(prefixedSpace));
+        }
+    }
+
     OpCode opcode = OP_NONE;
     bool found = Tokens::lookupOpCode(mnemonic, opcode);
     if (found == false)
     {
-        addError(result, lineNumber, rawLine, "Istruzione sconosciuta", ERR_UNKNOWN_OPCODE);
+        std::string upperMnemonic = Tokens::toUpper(mnemonic);
+        if (upperMnemonic == "DB" || upperMnemonic == "DW" || upperMnemonic == "DD" || Tokens::toUpper(rest.substr(0, 2)) == "DB" || Tokens::toUpper(rest.substr(0, 2)) == "DW")
+        {
+            addError(result, lineNumber, rawLine, "Le variabili vanno dichiarate nella sezione .data, non in .code", ERR_UNKNOWN_OPCODE);
+            return;
+        }
+        addError(result, lineNumber, rawLine, "Istruzione sconosciuta: " + mnemonic, ERR_UNKNOWN_OPCODE);
         return;
     }
 
@@ -434,7 +560,19 @@ static void parseCodeLine(ParseResult &result, const std::string &line, int line
     int required = Tokens::expectedOperandCount(opcode);
     if (operandCount < required)
     {
-        addError(result, lineNumber, rawLine, "Operandi mancanti", ERR_MISSING_OPERAND);
+        if (required == 2)
+        {
+            addError(result, lineNumber, rawLine, "Operandi mancanti: " + Tokens::toUpper(mnemonic) + " vuole due operandi (destinazione, sorgente)", ERR_MISSING_OPERAND);
+        }
+        else
+        {
+            addError(result, lineNumber, rawLine, "Operando mancante per " + Tokens::toUpper(mnemonic), ERR_MISSING_OPERAND);
+        }
+        return;
+    }
+    if (operandCount > Tokens::maxOperandCount(opcode))
+    {
+        addError(result, lineNumber, rawLine, "Troppi operandi per " + Tokens::toUpper(mnemonic), ERR_MISSING_OPERAND);
         return;
     }
 
@@ -450,7 +588,159 @@ static void parseCodeLine(ParseResult &result, const std::string &line, int line
     segment.commentText = "";
     segment.lineNumber = lineNumber;
     segment.sourceText = rawLine;
+    segment.prefix = prefix;
     result.codeLines.push_back(segment);
+}
+
+static CodeSegment makeMarkerLine(int lineNumber, const std::string &rawLine, const std::string &labelName, OpCode opcode)
+{
+    CodeSegment segment;
+    segment.opcode = opcode;
+    segment.operand1 = "";
+    segment.operand2 = "";
+    segment.op1Type = OPERAND_NONE;
+    segment.op2Type = OPERAND_NONE;
+    segment.isLabel = (labelName.empty() == false);
+    segment.labelName = labelName;
+    segment.isComment = false;
+    segment.commentText = "";
+    segment.lineNumber = lineNumber;
+    segment.sourceText = rawLine;
+    return segment;
+}
+
+static bool isIdentifierChar(char value)
+{
+    return (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') || (value >= '0' && value <= '9') ||
+           value == '_' || value == '@' || value == '?' || value == '$';
+}
+
+static std::string replaceConstants(const std::string &line, const std::vector<std::string> &names, const std::vector<std::string> &values)
+{
+    std::string output;
+    char quote = 0;
+    size_t index = 0;
+    while (index < line.size())
+    {
+        char current = line[index];
+        if (quote != 0)
+        {
+            output += current;
+            if (current == quote)
+            {
+                quote = 0;
+            }
+            index = index + 1;
+            continue;
+        }
+        if (current == '\'' || current == '"')
+        {
+            quote = current;
+            output += current;
+            index = index + 1;
+            continue;
+        }
+        if (current == ';')
+        {
+            output += line.substr(index);
+            break;
+        }
+        if (isIdentifierChar(current))
+        {
+            size_t end = index;
+            while (end < line.size() && isIdentifierChar(line[end]))
+            {
+                end = end + 1;
+            }
+            std::string word = line.substr(index, end - index);
+            std::string upperWord = Tokens::toUpper(word);
+            bool replaced = false;
+            for (size_t name = 0; name < names.size(); name = name + 1)
+            {
+                if (names[name] == upperWord)
+                {
+                    output += values[name];
+                    replaced = true;
+                    break;
+                }
+            }
+            if (replaced == false)
+            {
+                output += word;
+            }
+            index = end;
+            continue;
+        }
+        output += current;
+        index = index + 1;
+    }
+    return output;
+}
+
+static bool splitConstantDefinition(const std::string &line, std::string &outName, std::string &outValue)
+{
+    std::string working = Tokens::trim(Tokens::stripComment(line));
+    size_t end = 0;
+    while (end < working.size() && isIdentifierChar(working[end]))
+    {
+        end = end + 1;
+    }
+    if (end == 0)
+    {
+        return false;
+    }
+    std::string rest = Tokens::trim(working.substr(end));
+    std::string upperRest = Tokens::toUpper(rest);
+    if (rest.size() >= 1 && rest[0] == '=')
+    {
+        outValue = Tokens::trim(rest.substr(1));
+    }
+    else if (upperRest.size() > 3 && upperRest.compare(0, 3, "EQU") == 0 && (upperRest[3] == ' ' || upperRest[3] == '\t'))
+    {
+        outValue = Tokens::trim(rest.substr(3));
+    }
+    else
+    {
+        return false;
+    }
+    if (outValue.size() >= 2 && outValue[0] == '<' && outValue[outValue.size() - 1] == '>')
+    {
+        outValue = Tokens::trim(outValue.substr(1, outValue.size() - 2));
+    }
+    outName = Tokens::toUpper(working.substr(0, end));
+    return outValue.empty() == false;
+}
+
+static void applyConstants(std::vector<SourceLine> &lines)
+{
+    std::vector<std::string> names;
+    std::vector<std::string> values;
+    for (size_t index = 0; index < lines.size(); index = index + 1)
+    {
+        std::string name;
+        std::string value;
+        if (splitConstantDefinition(lines[index].text, name, value))
+        {
+            value = replaceConstants(value, names, values);
+            bool updated = false;
+            for (size_t existing = 0; existing < names.size(); existing = existing + 1)
+            {
+                if (names[existing] == name)
+                {
+                    values[existing] = value;
+                    updated = true;
+                }
+            }
+            if (updated == false)
+            {
+                names.push_back(name);
+                values.push_back(value);
+            }
+            lines[index].text = "";
+            continue;
+        }
+        lines[index].text = replaceConstants(lines[index].text, names, values);
+    }
 }
 
 ParseResult Parser::parseSource(const std::string &source)
@@ -471,6 +761,7 @@ ParseResult Parser::parseSource(const std::string &source)
     {
         addError(result, macroErrors[index].lineNumber, "", macroErrors[index].message, ERR_MACRO);
     }
+    applyConstants(lines);
     ParseSection currentSection = SECTION_NONE;
 
     for (size_t index = 0; index < lines.size(); index = index + 1)
@@ -539,7 +830,7 @@ ParseResult Parser::parseSource(const std::string &source)
                 }
                 result.stackLines.push_back(stackData);
             }
-            else if (upperLine == ".DATA")
+            else if (upperLine == ".DATA" || upperLine == ".DATA?" || upperLine == ".CONST" || upperLine == ".FARDATA" || upperLine == ".FARDATA?")
             {
                 currentSection = SECTION_DATA;
             }
@@ -554,6 +845,77 @@ ParseResult Parser::parseSource(const std::string &source)
             {
                 addError(result, lineNumber, rawLine, "Direttiva di sezione sconosciuta", ERR_UNKNOWN_SECTION);
             }
+            continue;
+        }
+
+        std::string firstWord = firstToken(upperLine);
+        std::string secondWord = secondToken(upperLine);
+        if (firstWord == "END")
+        {
+            std::string entry = Tokens::trim(withoutComment.substr(3));
+            if (entry.empty() == false)
+            {
+                result.entryLabel = entry;
+                result.entryLine = lineNumber;
+            }
+            break;
+        }
+        if (firstWord == "DATASEG" || firstWord == "UDATASEG" || firstWord == "CONST")
+        {
+            currentSection = SECTION_DATA;
+            continue;
+        }
+        if (firstWord == "CODESEG")
+        {
+            currentSection = SECTION_CODE;
+            continue;
+        }
+        if (firstWord == "STACK" && secondWord != "DB" && secondWord != "DW")
+        {
+            StackData stackData;
+            stackData.directive = "STACK";
+            stackData.hasStart = false;
+            bool ok = false;
+            long value = parseInteger(secondWord, ok);
+            stackData.size = 0;
+            if (ok)
+            {
+                stackData.size = (int)value;
+            }
+            result.stackLines.push_back(stackData);
+            currentSection = SECTION_NONE;
+            continue;
+        }
+        if (secondWord == "PROC" || firstWord == "PROC")
+        {
+            std::string procName = firstToken(withoutComment);
+            if (firstWord == "PROC")
+            {
+                procName = secondToken(withoutComment);
+            }
+            if (currentSection == SECTION_CODE)
+            {
+                result.codeLines.push_back(makeMarkerLine(lineNumber, rawLine, procName, OP_NONE));
+            }
+            else
+            {
+                addError(result, lineNumber, rawLine, "Le procedure vanno scritte nella sezione .code", ERR_UNKNOWN_SECTION);
+            }
+            continue;
+        }
+        if (firstWord == "STARTUPCODE" && currentSection == SECTION_CODE)
+        {
+            result.codeLines.push_back(makeMarkerLine(lineNumber, rawLine, "@Startup", OP_NONE));
+            if (result.entryLabel.empty())
+            {
+                result.entryLabel = "@Startup";
+                result.entryLine = lineNumber;
+            }
+            continue;
+        }
+        if (firstWord == "EXITCODE" && currentSection == SECTION_CODE)
+        {
+            result.codeLines.push_back(makeMarkerLine(lineNumber, rawLine, "", OP_HLT));
             continue;
         }
 

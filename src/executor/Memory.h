@@ -19,6 +19,9 @@ namespace Memory
     void writeWordAtOffset(MachineState &state, int offset, uint16_t value);
     uint8_t readByteAtOffset(const MachineState &state, int offset);
     void writeByteAtOffset(MachineState &state, int offset, uint8_t value);
+    bool isValidDataOffset(const MachineState &state, int offset);
+    uint8_t readStackByte(const MachineState &state, int offset);
+    void writeStackByte(MachineState &state, int offset, uint8_t value);
 }
 
 #endif

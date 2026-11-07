@@ -28,6 +28,7 @@ struct DataSegment
     bool isDup;
     int dupCount;
     std::string dupValue;
+    int lineNumber = 0;
 };
 
 #endif

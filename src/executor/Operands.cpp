@@ -1,12 +1,12 @@
 #include "executor/Operands.h"
 #include "parser/Tokens.h"
+#include "parser/Semantics.h"
 #include "executor/Registers.h"
 #include "executor/Memory.h"
-#include <vector>
 
 namespace
 {
-    int elementWidthForType(DataType type)
+    int variableSize(DataType type)
     {
         if (type == TYPE_DB)
         {
@@ -19,220 +19,200 @@ namespace
         return 4;
     }
 
-    struct AddressTerm
+    bool startsWithKeyword(const std::string &upper, const std::string &keyword)
     {
-        std::string text;
-        bool negative;
-    };
-
-    std::vector<AddressTerm> splitAddressTerms(const std::string &text)
-    {
-        std::vector<AddressTerm> terms;
-        std::string current;
-        bool negative = false;
-        for (size_t index = 0; index < text.size(); index = index + 1)
+        if (upper.size() <= keyword.size())
         {
-            char symbol = text[index];
-            if (symbol == '+' || symbol == '-')
-            {
-                AddressTerm term;
-                term.text = Tokens::trim(current);
-                term.negative = negative;
-                terms.push_back(term);
-                current = "";
-                negative = (symbol == '-');
-            }
-            else
-            {
-                current += symbol;
-            }
+            return false;
         }
-        AddressTerm last;
-        last.text = Tokens::trim(current);
-        last.negative = negative;
-        terms.push_back(last);
-        return terms;
+        return upper.compare(0, keyword.size(), keyword) == 0 && (upper[keyword.size()] == ' ' || upper[keyword.size()] == '\t');
     }
 
-    bool resolveDataOperand(const MachineState &state, const std::string &operand, int &outOffset, bool &outIsByte)
+    int immediateValue(const MachineState &state, const std::string &operand)
     {
-        std::string inner = Tokens::trim(operand);
-        size_t open = inner.find('[');
-        size_t close = inner.find(']');
-        if (open != std::string::npos && close != std::string::npos && close > open)
+        std::string trimmed = Tokens::trim(operand);
+        std::string upper = Tokens::toUpper(trimmed);
+        if (startsWithKeyword(upper, "OFFSET"))
         {
-            std::string before = Tokens::trim(inner.substr(0, open));
-            std::string bracket = inner.substr(open + 1, close - open - 1);
-            if (before.empty())
-            {
-                inner = bracket;
-            }
-            else
-            {
-                inner = before + "+" + bracket;
-            }
+            Operands::MemoryReference reference = Operands::resolveMemory(state, trimmed.substr(6));
+            return reference.offset;
         }
-        std::vector<AddressTerm> terms = splitAddressTerms(inner);
-        int baseOffset = 0;
-        int indexSum = 0;
-        int registerSum = 0;
-        int elementWidth = 1;
-        bool baseFound = false;
-        bool baseIsByte = false;
-        for (size_t index = 0; index < terms.size(); index = index + 1)
+        if (startsWithKeyword(upper, "SEG"))
         {
-            std::string part = terms[index].text;
-            if (part.empty())
-            {
-                continue;
-            }
-            int sign = 1;
-            if (terms[index].negative)
-            {
-                sign = -1;
-            }
-            if (Registers::is16BitRegister(part))
-            {
-                registerSum = registerSum + sign * (int)Registers::read16(state, part);
-                continue;
-            }
-            if (Registers::is8BitRegister(part))
-            {
-                registerSum = registerSum + sign * (int)Registers::read8(state, part);
-                continue;
-            }
-            int number = 0;
-            if (Operands::parseNumber(part, number))
-            {
-                indexSum = indexSum + sign * number;
-                continue;
-            }
-            int varIndex = 0;
-            if (Memory::findVariable(state, part, varIndex))
-            {
-                baseOffset = state.variables[varIndex].offset;
-                elementWidth = elementWidthForType(state.variables[varIndex].type);
-                baseIsByte = (state.variables[varIndex].type == TYPE_DB);
-                baseFound = true;
-            }
+            return (int)state.ds;
         }
-        outOffset = baseOffset + indexSum * elementWidth + registerSum;
-        outIsByte = baseIsByte;
-        return baseFound;
+        int value = 0;
+        Operands::parseNumber(trimmed, value);
+        return value;
     }
-}
 
-bool Operands::memoryOperandIsByte(const MachineState &state, const std::string &operand)
-{
-    int offset = 0;
-    bool isByte = false;
-    resolveDataOperand(state, operand, offset, isByte);
-    return isByte;
+    int readMemory(const MachineState &state, const Operands::MemoryReference &reference, int size)
+    {
+        int low = 0;
+        int high = 0;
+        if (reference.inStack)
+        {
+            low = Memory::readStackByte(state, reference.offset);
+            if (size == 2)
+            {
+                high = Memory::readStackByte(state, reference.offset + 1);
+            }
+        }
+        else
+        {
+            low = Memory::readByteAtOffset(state, reference.offset);
+            if (size == 2)
+            {
+                high = Memory::readByteAtOffset(state, reference.offset + 1);
+            }
+        }
+        return low | (high << 8);
+    }
+
+    void writeMemory(MachineState &state, const Operands::MemoryReference &reference, int value, int size)
+    {
+        if (reference.inStack)
+        {
+            Memory::writeStackByte(state, reference.offset, (uint8_t)(value & 0xFF));
+            if (size == 2)
+            {
+                Memory::writeStackByte(state, reference.offset + 1, (uint8_t)((value >> 8) & 0xFF));
+            }
+            return;
+        }
+        Memory::writeByteAtOffset(state, reference.offset, (uint8_t)(value & 0xFF));
+        if (size == 2)
+        {
+            Memory::writeByteAtOffset(state, reference.offset + 1, (uint8_t)((value >> 8) & 0xFF));
+        }
+    }
+
+    int clampSize(int size)
+    {
+        if (size == 1)
+        {
+            return 1;
+        }
+        return 2;
+    }
 }
 
 bool Operands::parseNumber(const std::string &token, int &outValue)
 {
-    std::string trimmed = Tokens::trim(token);
-    if (trimmed.empty())
+    long long value = 0;
+    if (Semantics::parseSignedNumber(token, value) == false)
     {
         return false;
     }
-    if (trimmed.size() >= 3 && trimmed[0] == '\'' && trimmed[trimmed.size() - 1] == '\'')
-    {
-        outValue = (int)(unsigned char)trimmed[1];
-        return true;
-    }
-    char lastChar = trimmed[trimmed.size() - 1];
-    if (lastChar == 'h' || lastChar == 'H')
-    {
-        std::string digits = trimmed.substr(0, trimmed.size() - 1);
-        if (digits.empty())
-        {
-            return false;
-        }
-        int value = 0;
-        for (size_t index = 0; index < digits.size(); index = index + 1)
-        {
-            char current = digits[index];
-            int digit = 0;
-            if (current >= '0' && current <= '9')
-            {
-                digit = current - '0';
-            }
-            else if (current >= 'a' && current <= 'f')
-            {
-                digit = 10 + (current - 'a');
-            }
-            else if (current >= 'A' && current <= 'F')
-            {
-                digit = 10 + (current - 'A');
-            }
-            else
-            {
-                return false;
-            }
-            value = value * 16 + digit;
-        }
-        outValue = value;
-        return true;
-    }
-    if (lastChar == 'b' || lastChar == 'B')
-    {
-        std::string digits = trimmed.substr(0, trimmed.size() - 1);
-        if (digits.empty())
-        {
-            return false;
-        }
-        bool allBinary = true;
-        for (size_t index = 0; index < digits.size(); index = index + 1)
-        {
-            if (digits[index] != '0' && digits[index] != '1')
-            {
-                allBinary = false;
-            }
-        }
-        if (allBinary)
-        {
-            int value = 0;
-            for (size_t index = 0; index < digits.size(); index = index + 1)
-            {
-                value = value * 2 + (digits[index] - '0');
-            }
-            outValue = value;
-            return true;
-        }
-        return false;
-    }
-    size_t start = 0;
-    bool negative = false;
-    if (trimmed[0] == '-')
-    {
-        negative = true;
-        start = 1;
-    }
-    if (start >= trimmed.size())
-    {
-        return false;
-    }
-    int value = 0;
-    for (size_t index = start; index < trimmed.size(); index = index + 1)
-    {
-        char current = trimmed[index];
-        if (current < '0' || current > '9')
-        {
-            return false;
-        }
-        value = value * 10 + (current - '0');
-    }
-    if (negative)
-    {
-        value = -value;
-    }
-    outValue = value;
+    outValue = (int)value;
     return true;
 }
 
-int Operands::readOperand(const MachineState &state, const std::string &operand, OperandType type)
+Operands::MemoryReference Operands::resolveMemory(const MachineState &state, const std::string &operand)
+{
+    Tokens::AddressParts parts = Tokens::splitAddress(operand);
+    MemoryReference reference;
+    reference.offset = 0;
+    reference.size = parts.explicitSize;
+    reference.inStack = false;
+    reference.hasVariable = false;
+    bool usesBasePointer = false;
+    for (size_t index = 0; index < parts.terms.size(); index = index + 1)
+    {
+        const std::string &part = parts.terms[index].text;
+        int sign = 1;
+        if (parts.terms[index].negative)
+        {
+            sign = -1;
+        }
+        if (Registers::is16BitRegister(part))
+        {
+            if (Tokens::toUpper(part) == "BP")
+            {
+                usesBasePointer = true;
+            }
+            reference.offset = reference.offset + sign * (int)Registers::read16(state, part);
+            continue;
+        }
+        if (Registers::is8BitRegister(part))
+        {
+            reference.offset = reference.offset + sign * (int)Registers::read8(state, part);
+            continue;
+        }
+        int number = 0;
+        if (parseNumber(part, number))
+        {
+            reference.offset = reference.offset + sign * number;
+            continue;
+        }
+        int varIndex = 0;
+        if (Memory::findVariable(state, part, varIndex))
+        {
+            reference.offset = reference.offset + sign * state.variables[varIndex].offset;
+            reference.hasVariable = true;
+            if (reference.size == 0)
+            {
+                reference.size = variableSize(state.variables[varIndex].type);
+            }
+        }
+    }
+    reference.offset = reference.offset & 0xFFFF;
+    if (parts.segmentOverride == "SS")
+    {
+        reference.inStack = true;
+    }
+    else if (parts.segmentOverride.empty() && usesBasePointer)
+    {
+        reference.inStack = true;
+    }
+    return reference;
+}
+
+bool Operands::isAccessValid(const MachineState &state, const MemoryReference &reference, int size)
+{
+    int count = clampSize(size);
+    for (int index = 0; index < count; index = index + 1)
+    {
+        int position = reference.offset + index;
+        if (reference.inStack)
+        {
+            if (position < 0 || position >= (int)state.stack.size())
+            {
+                return false;
+            }
+        }
+        else if (Memory::isValidDataOffset(state, position) == false)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+int Operands::operandSize(const MachineState &state, const std::string &operand, OperandType type)
+{
+    if (type == OPERAND_REGISTER)
+    {
+        return Tokens::registerWidth(operand);
+    }
+    if (type == OPERAND_MEMORY || type == OPERAND_INDEXED)
+    {
+        std::string trimmed = Tokens::trim(operand);
+        if (trimmed.empty() == false && trimmed[0] == '@')
+        {
+            return 2;
+        }
+        return resolveMemory(state, operand).size;
+    }
+    return 0;
+}
+
+bool Operands::memoryOperandIsByte(const MachineState &state, const std::string &operand)
+{
+    return resolveMemory(state, operand).size == 1;
+}
+
+int Operands::readSized(const MachineState &state, const std::string &operand, OperandType type, int size)
 {
     std::string trimmedOperand = Tokens::trim(operand);
     if (trimmedOperand.empty() == false && trimmedOperand[0] == '@')
@@ -262,25 +242,16 @@ int Operands::readOperand(const MachineState &state, const std::string &operand,
     }
     if (type == OPERAND_IMMEDIATE)
     {
-        int value = 0;
-        Operands::parseNumber(operand, value);
-        return value;
+        return immediateValue(state, operand);
     }
     if (type == OPERAND_MEMORY || type == OPERAND_INDEXED)
     {
-        int offset = 0;
-        bool isByte = false;
-        resolveDataOperand(state, operand, offset, isByte);
-        if (isByte)
-        {
-            return (int)Memory::readByteAtOffset(state, offset);
-        }
-        return (int)Memory::readWordAtOffset(state, offset);
+        return readMemory(state, resolveMemory(state, operand), clampSize(size));
     }
     return 0;
 }
 
-void Operands::writeOperand(MachineState &state, const std::string &operand, OperandType type, int value)
+void Operands::writeSized(MachineState &state, const std::string &operand, OperandType type, int value, int size)
 {
     if (type == OPERAND_REGISTER)
     {
@@ -296,17 +267,16 @@ void Operands::writeOperand(MachineState &state, const std::string &operand, Ope
     }
     if (type == OPERAND_MEMORY || type == OPERAND_INDEXED)
     {
-        int offset = 0;
-        bool isByte = false;
-        resolveDataOperand(state, operand, offset, isByte);
-        if (isByte)
-        {
-            Memory::writeByteAtOffset(state, offset, (uint8_t)(value & 0xFF));
-        }
-        else
-        {
-            Memory::writeWordAtOffset(state, offset, (uint16_t)(value & 0xFFFF));
-        }
-        return;
+        writeMemory(state, resolveMemory(state, operand), value, clampSize(size));
     }
+}
+
+int Operands::readOperand(const MachineState &state, const std::string &operand, OperandType type)
+{
+    return readSized(state, operand, type, operandSize(state, operand, type));
+}
+
+void Operands::writeOperand(MachineState &state, const std::string &operand, OperandType type, int value)
+{
+    writeSized(state, operand, type, value, operandSize(state, operand, type));
 }

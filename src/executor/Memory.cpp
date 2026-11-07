@@ -115,43 +115,39 @@ void Memory::writeVarByte(MachineState &state, const std::string &name, uint8_t 
 
 uint16_t Memory::readWordAtOffset(const MachineState &state, int offset)
 {
-    int index = 0;
-    if (findVariableByOffset(state, offset, index) == false)
-    {
-        return 0;
-    }
-    const Variable &var = state.variables[index];
-    int start = offset - var.offset;
-    uint8_t low = 0;
-    uint8_t high = 0;
-    if (start >= 0 && start < (int)var.bytes.size())
-    {
-        low = var.bytes[start];
-    }
-    if (start + 1 >= 0 && start + 1 < (int)var.bytes.size())
-    {
-        high = var.bytes[start + 1];
-    }
+    uint8_t low = readByteAtOffset(state, offset);
+    uint8_t high = readByteAtOffset(state, offset + 1);
     return (uint16_t)(low | ((uint16_t)high << 8));
 }
 
 void Memory::writeWordAtOffset(MachineState &state, int offset, uint16_t value)
 {
+    writeByteAtOffset(state, offset, (uint8_t)(value & 0x00FF));
+    writeByteAtOffset(state, offset + 1, (uint8_t)((value >> 8) & 0x00FF));
+}
+
+bool Memory::isValidDataOffset(const MachineState &state, int offset)
+{
     int index = 0;
-    if (findVariableByOffset(state, offset, index) == false)
+    return findVariableByOffset(state, offset, index);
+}
+
+uint8_t Memory::readStackByte(const MachineState &state, int offset)
+{
+    if (offset < 0 || offset >= (int)state.stack.size())
+    {
+        return 0;
+    }
+    return state.stack[offset];
+}
+
+void Memory::writeStackByte(MachineState &state, int offset, uint8_t value)
+{
+    if (offset < 0 || offset >= (int)state.stack.size())
     {
         return;
     }
-    Variable &var = state.variables[index];
-    int start = offset - var.offset;
-    if (start >= 0 && start < (int)var.bytes.size())
-    {
-        var.bytes[start] = (uint8_t)(value & 0x00FF);
-    }
-    if (start + 1 >= 0 && start + 1 < (int)var.bytes.size())
-    {
-        var.bytes[start + 1] = (uint8_t)((value >> 8) & 0x00FF);
-    }
+    state.stack[offset] = value;
 }
 
 uint8_t Memory::readByteAtOffset(const MachineState &state, int offset)
