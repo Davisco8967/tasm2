@@ -3,9 +3,7 @@
 #include "app/Actions.h"
 #include <imgui/imgui.h>
 
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include "LogoData.h"
 
 static bool backgroundLoadAttempted = false;
 static bool backgroundLoaded = false;
@@ -21,26 +19,7 @@ static void ensureBackground()
     }
     backgroundLoadAttempted = true;
 
-#ifdef _WIN32
-    HMODULE moduleHandle = GetModuleHandle(NULL);
-    HRSRC resourceHandle = FindResource(moduleHandle, "LOGO_ESTESO", RT_RCDATA);
-    if (resourceHandle != NULL)
-    {
-        HGLOBAL loadedResource = LoadResource(moduleHandle, resourceHandle);
-        if (loadedResource != NULL)
-        {
-            const unsigned char *resourceData = (const unsigned char *)LockResource(loadedResource);
-            int resourceSize = (int)SizeofResource(moduleHandle, resourceHandle);
-            if (resourceData != NULL && resourceSize > 0)
-            {
-                backgroundLoaded = Texture::loadFromMemory(resourceData, resourceSize, backgroundTextureId, backgroundWidth, backgroundHeight);
-                return;
-            }
-        }
-    }
-#endif
-
-    backgroundLoaded = Texture::loadFromFile("Logo_esteso.png", backgroundTextureId, backgroundWidth, backgroundHeight);
+    backgroundLoaded = Texture::loadFromMemory(logoPngData, (int)sizeof(logoPngData), backgroundTextureId, backgroundWidth, backgroundHeight);
 }
 
 void WelcomeScreen::render(AppState &state)

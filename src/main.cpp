@@ -2,10 +2,17 @@
 #include <imgui/imgui_impl_glfw.h>
 #include <imgui/imgui_impl_opengl3.h>
 #include <GLFW/glfw3.h>
+#include <filesystem>
+#include <string>
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 #include <app/AppState.h>
 #include <app/Settings.h>
 #include <app/Actions.h>
+#include <platform/Paths.h>
 #include <ui/MenuBar.h>
 #include <ui/Theme.h>
 #include <ui/WelcomeScreen.h>
@@ -13,7 +20,93 @@
 #include <ui/ExecutorScreen.h>
 #include <ui/HelpScreen.h>
 #include <ui/SaveDialog.h>
+#include <ui/ErrorDialog.h>
 #include <ui/Shortcuts.h>
+
+static GLFWwindow *window = nullptr;
+static AppState state;
+static std::string iniPath;
+static std::string lastTitle;
+
+static void updateWindowTitle()
+{
+    std::string title = "TASM2 IDE";
+    if (state.filePath.empty() == false)
+    {
+        title = std::filesystem::path(state.filePath).filename().string() + " - TASM2 IDE";
+        if (state.isModified)
+        {
+            title = "* " + title;
+        }
+    }
+    if (title != lastTitle)
+    {
+        glfwSetWindowTitle(window, title.c_str());
+        lastTitle = title;
+    }
+}
+
+static void renderFrame()
+{
+    glfwPollEvents();
+
+    if (glfwWindowShouldClose(window))
+    {
+        glfwSetWindowShouldClose(window, GLFW_FALSE);
+        Actions::requestQuit(state);
+    }
+
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+
+    Theme::apply(state);
+
+    MenuBar::render(state);
+
+    if (state.currentScreen == SCREEN_WELCOME)
+    {
+        WelcomeScreen::render(state);
+    }
+    else if (state.currentScreen == SCREEN_IDE)
+    {
+        IdeScreen::render(state);
+    }
+    else
+    {
+        ExecutorScreen::render(state);
+    }
+
+    HelpScreen::render(state);
+    HelpScreen::renderCredits(state);
+
+    Shortcuts::handle(state);
+    SaveDialog::render(state);
+    ErrorDialog::render(state);
+
+    if (state.pendingAction != ACTION_NONE && state.showSaveDialog == false)
+    {
+        Actions::executePending(state);
+    }
+
+    updateWindowTitle();
+
+    ImGui::Render();
+    int displayWidth = 0;
+    int displayHeight = 0;
+    glfwGetFramebufferSize(window, &displayWidth, &displayHeight);
+    glViewport(0, 0, displayWidth, displayHeight);
+    ImVec4 backgroundColor = Theme::clearColor(state);
+    glClearColor(backgroundColor.x, backgroundColor.y, backgroundColor.z, backgroundColor.w);
+    glClear(GL_COLOR_BUFFER_BIT);
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    glfwSwapBuffers(window);
+
+    if (state.confirmedQuit)
+    {
+        Settings::save(state);
+    }
+}
 
 int main()
 {
@@ -22,86 +115,56 @@ int main()
         return 1;
     }
 
-    glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
+#if defined(__EMSCRIPTEN__)
+    const char *glslVersion = "#version 300 es";
+    glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
+#elif defined(__APPLE__)
+    const char *glslVersion = "#version 150";
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+#else
+    const char *glslVersion = "#version 130";
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
+#endif
 
-    GLFWwindow *window = glfwCreateWindow(1280, 720, "TASM2 IDE", nullptr, nullptr);
+    float mainScale = ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
+    window = glfwCreateWindow((int)(1280 * mainScale), (int)(720 * mainScale), "TASM2 IDE", nullptr, nullptr);
     if (window == nullptr)
     {
         glfwTerminate();
         return 1;
     }
+    glfwSetWindowSizeLimits(window, (int)(960 * mainScale), (int)(600 * mainScale), GLFW_DONT_CARE, GLFW_DONT_CARE);
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    iniPath = Paths::configFile("imgui.ini");
+    ImGui::GetIO().IniFilename = iniPath.c_str();
+    ImGuiStyle &style = ImGui::GetStyle();
+    style.ScaleAllSizes(mainScale);
+    style.FontScaleDpi = mainScale;
     ImGui_ImplGlfw_InitForOpenGL(window, true);
-    ImGui_ImplOpenGL3_Init("#version 130");
+    ImGui_ImplOpenGL3_Init(glslVersion);
 
-    AppState state;
     initAppState(state);
     Settings::load(state);
 
-    bool keepRunning = true;
-    while (keepRunning)
+#ifdef __EMSCRIPTEN__
+    ImGui_ImplGlfw_InstallEmscriptenCallbacks(window, "#canvas");
+    emscripten_set_main_loop(renderFrame, 0, true);
+#else
+    while (state.confirmedQuit == false)
     {
-        glfwPollEvents();
-
-        if (glfwWindowShouldClose(window))
-        {
-            glfwSetWindowShouldClose(window, GLFW_FALSE);
-            Actions::requestQuit(state);
-        }
-
-        ImGui_ImplOpenGL3_NewFrame();
-        ImGui_ImplGlfw_NewFrame();
-        ImGui::NewFrame();
-
-        Theme::apply(state);
-
-        MenuBar::render(state);
-
-        if (state.currentScreen == SCREEN_WELCOME)
-        {
-            WelcomeScreen::render(state);
-        }
-        else if (state.currentScreen == SCREEN_IDE)
-        {
-            IdeScreen::render(state);
-        }
-        else
-        {
-            ExecutorScreen::render(state);
-        }
-
-        HelpScreen::render(state);
-        HelpScreen::renderCredits(state);
-
-        Shortcuts::handle(state);
-        SaveDialog::render(state);
-
-        if (state.pendingAction != ACTION_NONE && state.showSaveDialog == false)
-        {
-            Actions::executePending(state);
-        }
-
-        ImGui::Render();
-        int display_w;
-        int display_h;
-        glfwGetFramebufferSize(window, &display_w, &display_h);
-        glViewport(0, 0, display_w, display_h);
-        ImVec4 backgroundColor = Theme::clearColor(state);
-        glClearColor(backgroundColor.x, backgroundColor.y, backgroundColor.z, backgroundColor.w);
-        glClear(GL_COLOR_BUFFER_BIT);
-        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-        glfwSwapBuffers(window);
-
-        if (state.confirmedQuit)
-        {
-            Settings::save(state);
-            keepRunning = false;
-        }
+        renderFrame();
     }
+#endif
 
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();

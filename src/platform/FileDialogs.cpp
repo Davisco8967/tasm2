@@ -1,0 +1,147 @@
+#include "platform/FileDialogs.h"
+
+#if defined(_WIN32)
+#include <windows.h>
+#include <commdlg.h>
+
+static bool runDialog(std::string &outPath, bool saving)
+{
+    char fileName[MAX_PATH];
+    fileName[0] = '\0';
+    if (saving)
+    {
+        lstrcpynA(fileName, "programma.asm", MAX_PATH);
+    }
+    OPENFILENAMEA ofn;
+    ZeroMemory(&ofn, sizeof(ofn));
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = GetActiveWindow();
+    ofn.lpstrFile = fileName;
+    ofn.nMaxFile = sizeof(fileName);
+    ofn.lpstrFilter = "File Assembly (*.asm)\0*.asm\0Tutti i file\0*.*\0";
+    ofn.nFilterIndex = 1;
+    ofn.lpstrDefExt = "asm";
+    BOOL result = FALSE;
+    if (saving)
+    {
+        ofn.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR;
+        result = GetSaveFileNameA(&ofn);
+    }
+    else
+    {
+        ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
+        result = GetOpenFileNameA(&ofn);
+    }
+    if (result == TRUE)
+    {
+        outPath = fileName;
+        return true;
+    }
+    return false;
+}
+
+bool FileDialogs::available()
+{
+    return true;
+}
+
+bool FileDialogs::chooseOpenPath(std::string &outPath)
+{
+    return runDialog(outPath, false);
+}
+
+bool FileDialogs::chooseSavePath(std::string &outPath)
+{
+    return runDialog(outPath, true);
+}
+
+#elif defined(__EMSCRIPTEN__)
+
+bool FileDialogs::available()
+{
+    return false;
+}
+
+bool FileDialogs::chooseOpenPath(std::string &outPath)
+{
+    (void)outPath;
+    return false;
+}
+
+bool FileDialogs::chooseSavePath(std::string &outPath)
+{
+    (void)outPath;
+    return false;
+}
+
+#else
+#include <cstdio>
+#include <cstdlib>
+
+static bool hasProgram(const std::string &name)
+{
+    std::string command = "command -v " + name + " >/dev/null 2>&1";
+    return std::system(command.c_str()) == 0;
+}
+
+static bool runAndReadPath(const std::string &command, std::string &outPath)
+{
+    FILE *pipe = popen(command.c_str(), "r");
+    if (pipe == nullptr)
+    {
+        return false;
+    }
+    std::string text;
+    char buffer[4096];
+    while (fgets(buffer, sizeof(buffer), pipe) != nullptr)
+    {
+        text += buffer;
+    }
+    int status = pclose(pipe);
+    while (text.empty() == false && (text[text.size() - 1] == '\n' || text[text.size() - 1] == '\r'))
+    {
+        text.erase(text.size() - 1);
+    }
+    if (status != 0 || text.empty())
+    {
+        return false;
+    }
+    outPath = text;
+    return true;
+}
+
+bool FileDialogs::available()
+{
+    return hasProgram("zenity") || hasProgram("kdialog");
+}
+
+bool FileDialogs::chooseOpenPath(std::string &outPath)
+{
+    if (hasProgram("zenity"))
+    {
+        return runAndReadPath("zenity --file-selection --title='Apri file Assembly' "
+                              "--file-filter='File Assembly | *.asm *.ASM' --file-filter='Tutti i file | *' 2>/dev/null",
+                              outPath);
+    }
+    if (hasProgram("kdialog"))
+    {
+        return runAndReadPath("kdialog --title 'Apri file Assembly' --getopenfilename . '*.asm *.ASM|File Assembly' 2>/dev/null", outPath);
+    }
+    return false;
+}
+
+bool FileDialogs::chooseSavePath(std::string &outPath)
+{
+    if (hasProgram("zenity"))
+    {
+        return runAndReadPath("zenity --file-selection --save --confirm-overwrite --title='Salva file Assembly' "
+                              "--filename=programma.asm 2>/dev/null",
+                              outPath);
+    }
+    if (hasProgram("kdialog"))
+    {
+        return runAndReadPath("kdialog --title 'Salva file Assembly' --getsavefilename programma.asm '*.asm *.ASM|File Assembly' 2>/dev/null", outPath);
+    }
+    return false;
+}
+#endif

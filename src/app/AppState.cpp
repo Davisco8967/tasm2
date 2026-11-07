@@ -30,4 +30,5 @@ void initAppState(AppState &state)
     state.accentG = 0.59f;
     state.accentB = 0.98f;
     state.showCreditsWindow = false;
+    state.errorMessage = "";
 }

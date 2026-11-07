@@ -1,8 +1,6 @@
 #include "filesystem/FileManager.h"
 #include <fstream>
-#include <cstdio>
-#include <windows.h>
-#include <commdlg.h>
+#include "platform/FileDialogs.h"
 
 bool FileManager::writeTextFile(const std::string &path, const std::string &content)
 {
@@ -43,63 +41,30 @@ bool FileManager::readTextFile(const std::string &path, std::string &outContent)
     return true;
 }
 
-bool FileManager::openOpenDialog(std::string &outPath)
+static bool reportMissingDialogs(AppState &state)
 {
-    char fileName[260];
-    fileName[0] = '\0';
-    OPENFILENAMEA ofn;
-    ZeroMemory(&ofn, sizeof(ofn));
-    ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = NULL;
-    ofn.lpstrFile = fileName;
-    ofn.nMaxFile = sizeof(fileName);
-    ofn.lpstrFilter = "File Assembly (*.asm)\0*.asm\0Tutti i file\0*.*\0";
-    ofn.nFilterIndex = 1;
-    ofn.lpstrDefExt = "asm";
-    ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
-    BOOL result = GetOpenFileNameA(&ofn);
-    if (result == TRUE)
+    if (FileDialogs::available())
     {
-        outPath = fileName;
-        return true;
+        return false;
     }
-    return false;
-}
-
-bool FileManager::openSaveDialog(std::string &outPath)
-{
-    char fileName[260];
-    fileName[0] = '\0';
-    OPENFILENAMEA ofn;
-    ZeroMemory(&ofn, sizeof(ofn));
-    ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = NULL;
-    ofn.lpstrFile = fileName;
-    ofn.nMaxFile = sizeof(fileName);
-    ofn.lpstrFilter = "File Assembly (*.asm)\0*.asm\0Tutti i file\0*.*\0";
-    ofn.nFilterIndex = 1;
-    ofn.lpstrDefExt = "asm";
-    ofn.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR;
-    BOOL result = GetSaveFileNameA(&ofn);
-    if (result == TRUE)
-    {
-        outPath = fileName;
-        return true;
-    }
-    return false;
+    state.errorMessage = "Nessuna finestra di dialogo per i file disponibile. Su Linux installa zenity o kdialog.";
+    return true;
 }
 
 bool FileManager::newFile(AppState &state)
 {
-    std::string chosenPath;
-    bool chosen = openSaveDialog(chosenPath);
-    if (chosen == false)
+    if (reportMissingDialogs(state))
     {
         return false;
     }
-    bool wrote = writeTextFile(chosenPath, "");
-    if (wrote == false)
+    std::string chosenPath;
+    if (FileDialogs::chooseSavePath(chosenPath) == false)
     {
+        return false;
+    }
+    if (writeTextFile(chosenPath, "") == false)
+    {
+        state.errorMessage = "Impossibile creare il file: " + chosenPath;
         return false;
     }
     state.filePath = chosenPath;
@@ -110,21 +75,15 @@ bool FileManager::newFile(AppState &state)
     return true;
 }
 
-bool FileManager::openFile(AppState &state)
+bool FileManager::loadPath(AppState &state, const std::string &path)
 {
-    std::string chosenPath;
-    bool chosen = openOpenDialog(chosenPath);
-    if (chosen == false)
-    {
-        return false;
-    }
     std::string fileContent;
-    bool read = readTextFile(chosenPath, fileContent);
-    if (read == false)
+    if (readTextFile(path, fileContent) == false)
     {
+        state.errorMessage = "Impossibile aprire il file: " + path;
         return false;
     }
-    state.filePath = chosenPath;
+    state.filePath = path;
     state.content = fileContent;
     state.isModified = false;
     state.currentScreen = SCREEN_IDE;
@@ -132,21 +91,50 @@ bool FileManager::openFile(AppState &state)
     return true;
 }
 
+bool FileManager::openFile(AppState &state)
+{
+    if (reportMissingDialogs(state))
+    {
+        return false;
+    }
+    std::string chosenPath;
+    if (FileDialogs::chooseOpenPath(chosenPath) == false)
+    {
+        return false;
+    }
+    return loadPath(state, chosenPath);
+}
+
+bool FileManager::saveFileAs(AppState &state)
+{
+    if (reportMissingDialogs(state))
+    {
+        return false;
+    }
+    std::string chosenPath;
+    if (FileDialogs::chooseSavePath(chosenPath) == false)
+    {
+        return false;
+    }
+    if (writeTextFile(chosenPath, state.content) == false)
+    {
+        state.errorMessage = "Impossibile salvare il file: " + chosenPath;
+        return false;
+    }
+    state.filePath = chosenPath;
+    state.isModified = false;
+    return true;
+}
+
 bool FileManager::saveFile(AppState &state)
 {
     if (state.filePath.empty())
     {
-        std::string chosenPath;
-        bool chosen = openSaveDialog(chosenPath);
-        if (chosen == false)
-        {
-            return false;
-        }
-        state.filePath = chosenPath;
+        return saveFileAs(state);
     }
-    bool wrote = writeTextFile(state.filePath, state.content);
-    if (wrote == false)
+    if (writeTextFile(state.filePath, state.content) == false)
     {
+        state.errorMessage = "Impossibile salvare il file: " + state.filePath;
         return false;
     }
     state.isModified = false;

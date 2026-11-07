@@ -2,8 +2,7 @@
 #include <sstream>
 #include <fstream>
 #include <cstdlib>
-
-static const char *SETTINGS_FILE_PATH = "settings.ini";
+#include "platform/Paths.h"
 
 std::string Settings::serialize(const AppState &state)
 {
@@ -122,7 +121,7 @@ void Settings::deserialize(AppState &state, const std::string &text)
 
 void Settings::load(AppState &state)
 {
-    std::ifstream file(SETTINGS_FILE_PATH);
+    std::ifstream file(Paths::configFile("settings.ini").c_str());
     if (file.is_open() == false)
     {
         return;
@@ -135,7 +134,7 @@ void Settings::load(AppState &state)
 
 void Settings::save(const AppState &state)
 {
-    std::ofstream file(SETTINGS_FILE_PATH);
+    std::ofstream file(Paths::configFile("settings.ini").c_str());
     if (file.is_open() == false)
     {
         return;

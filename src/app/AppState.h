@@ -59,6 +59,7 @@ struct AppState
     float accentG;
     float accentB;
     bool showCreditsWindow;
+    std::string errorMessage;
 };
 
 void initAppState(AppState &state);

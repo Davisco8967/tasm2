@@ -3,7 +3,11 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
+#if defined(__EMSCRIPTEN__)
+#include <GLES3/gl3.h>
+#else
 #include <GLFW/glfw3.h>
+#endif
 
 static bool uploadTexture(unsigned char *pixels, int width, int height, unsigned int &textureId)
 {
@@ -22,13 +26,6 @@ static bool uploadTexture(unsigned char *pixels, int width, int height, unsigned
     stbi_image_free(pixels);
     textureId = (unsigned int)generatedId;
     return true;
-}
-
-bool Texture::loadFromFile(const std::string &path, unsigned int &textureId, int &width, int &height)
-{
-    int channels = 0;
-    unsigned char *pixels = stbi_load(path.c_str(), &width, &height, &channels, 4);
-    return uploadTexture(pixels, width, height, textureId);
 }
 
 bool Texture::loadFromMemory(const unsigned char *data, int size, unsigned int &textureId, int &width, int &height)
