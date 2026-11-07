@@ -1,21 +1,138 @@
-# TASM2
+<p align="center"><img src="resources/tasm2.png" width="96" alt="Logo TASM2"></p>
 
-IDE e simulatore didattico per l'**Assembly 8086**, pensato per chi inizia a studiare l'assembly a scuola.
+<h1 align="center">TASM2</h1>
+
+<p align="center">
+IDE e simulatore didattico per l'<b>Assembly 8086</b>, pensato per chi inizia a studiare l'assembly a scuola.
+</p>
+
 Scrivi il programma, leggi le spiegazioni mentre digiti ed eseguilo un'istruzione alla volta, guardando registri, flag, stack e memoria. Puoi anche tornare indietro di un'istruzione.
 
 Progetto di Earl Denver Balitaan Manalili e Davide Scozzi, 3ª Binfv 2025/2026, IIS Pacinotti-Archimede di Roma.
 
-## Edizioni
+## Scarica
 
-| Edizione | Per chi | Dove si trova |
+**Non sai cosa scegliere? Scarica l'IDE per il tuo sistema.** È un solo file e non serve nient'altro.
+
+| Il tuo sistema | TASM2 IDE (consigliato) | Programmi da terminale |
 |---|---|---|
-| **TASM2 IDE** (Windows, macOS, Linux) | L'ambiente completo con editor e simulatore grafico | Release: `TASM2-IDE-*` |
-| **TASM2 Web** | Si apre nel browser, senza installare nulla (va anche su Chromebook) | Release: `tasm2-web.zip` |
-| **`tasm2`** (CLI) | Esegue, controlla e traccia i programmi da terminale | Release: `tasm2-cli-*` |
-| **`tasm2-tui`** | Debugger passo-passo nel terminale, utile anche via SSH | Release: `tasm2-cli-*` |
-| **Estensione VS Code** | Colori, errori spiegati, documentazione al passaggio del mouse, pulsante Esegui | Release: `tasm2-asm8086.vsix` |
+| 🪟 **Windows** 10/11 | [TASM2-IDE-windows-x64.zip](https://github.com/Davisco8967/tasm2/releases/latest/download/TASM2-IDE-windows-x64.zip) | [tasm2-cli-windows-x64.zip](https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-cli-windows-x64.zip) |
+| 🍎 **macOS** (Intel e Apple Silicon) | [TASM2-IDE-macos-universal.zip](https://github.com/Davisco8967/tasm2/releases/latest/download/TASM2-IDE-macos-universal.zip) | [tasm2-cli-macos-universal.tar.gz](https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-cli-macos-universal.tar.gz) |
+| 🐧 **Linux** (64 bit) | [TASM2-IDE-linux-x86_64.AppImage](https://github.com/Davisco8967/tasm2/releases/latest/download/TASM2-IDE-linux-x86_64.AppImage) | [tasm2-cli-linux-x86_64.tar.gz](https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-cli-linux-x86_64.tar.gz) |
 
-Tutte le edizioni usano lo stesso motore (parser ed esecutore in `src/parser` e `src/executor`). Una correzione al motore vale quindi per tutte.
+Altre edizioni, uguali per tutti i sistemi:
+
+| Edizione | Download |
+|---|---|
+| 🌐 **TASM2 Web**, nel browser (va anche su Chromebook) | [tasm2-web.zip](https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-web.zip) |
+| 🧩 **Estensione VS Code** | [tasm2-asm8086.vsix](https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-asm8086.vsix) |
+
+Le versioni precedenti sono nella pagina [Releases](https://github.com/Davisco8967/tasm2/releases).
+
+### Quale scegliere?
+
+- **TASM2 IDE**: editor, simulatore grafico, guida ed esempi in un'unica finestra. È la scelta giusta per quasi tutti.
+- **TASM2 Web**: lo stesso IDE, ma dentro il browser. Utile dove non puoi installare programmi.
+- **Programmi da terminale**: `tasm2` esegue e controlla i programmi; `tasm2-tui` è un debugger passo-passo nel terminale (funziona anche via SSH).
+- **Estensione VS Code**: per chi scrive già codice in Visual Studio Code. Ha bisogno dei programmi da terminale.
+
+Tutte le edizioni usano lo stesso motore: un programma si comporta allo stesso modo ovunque.
+
+## Installazione passo passo
+
+<details>
+<summary><b>🪟 TASM2 IDE su Windows</b></summary>
+
+1. Scarica `TASM2-IDE-windows-x64.zip`.
+2. Tasto destro sul file → **Estrai tutto**.
+3. Apri la cartella estratta e fai doppio clic su `TASM2_IDE.exe`.
+4. Se compare *"Windows ha protetto il PC"*: clic su **Ulteriori informazioni** → **Esegui comunque**. Succede perché il programma non è firmato.
+
+</details>
+
+<details>
+<summary><b>🍎 TASM2 IDE su macOS</b></summary>
+
+1. Scarica `TASM2-IDE-macos-universal.zip` e aprilo: compare `TASM2 IDE.app`.
+2. Trascina `TASM2 IDE.app` nella cartella **Applicazioni**.
+3. La prima volta: tasto destro sull'app → **Apri** → **Apri**.
+4. Se macOS la blocca ancora: **Impostazioni di Sistema** → **Privacy e sicurezza** → in basso **Apri comunque**.
+
+L'app non è firmata da Apple, per questo serve il passo 3 solo la prima volta.
+
+</details>
+
+<details>
+<summary><b>🐧 TASM2 IDE su Linux</b></summary>
+
+1. Scarica `TASM2-IDE-linux-x86_64.AppImage`.
+2. Rendilo eseguibile: tasto destro → Proprietà → *Consenti esecuzione*, oppure da terminale:
+   ```sh
+   chmod +x TASM2-IDE-linux-x86_64.AppImage
+   ```
+3. Doppio clic sul file.
+4. Se non parte su Ubuntu 22.04 o successivi, installa una libreria mancante:
+   ```sh
+   sudo apt install libfuse2
+   ```
+
+I dialoghi Apri/Salva usano `zenity` o `kdialog`, già presenti nella maggior parte delle distribuzioni.
+
+</details>
+
+<details>
+<summary><b>🌐 TASM2 Web</b></summary>
+
+1. Scarica `tasm2-web.zip` ed estrailo in una cartella.
+2. Apri un terminale in quella cartella e avvia un piccolo server:
+   ```sh
+   python3 -m http.server
+   ```
+3. Nel browser apri **http://localhost:8000**.
+
+Il doppio clic su `index.html` non basta: il browser carica il simulatore solo da un server.
+
+</details>
+
+<details>
+<summary><b>⌨️ Programmi da terminale (<code>tasm2</code> e <code>tasm2-tui</code>)</b></summary>
+
+**Windows**
+
+1. Scarica `tasm2-cli-windows-x64.zip` ed estrailo, per esempio in `C:\tasm2`.
+2. Menu Start → cerca *"variabili d'ambiente"* → **Variabili d'ambiente**.
+3. Seleziona **Path** → **Modifica** → **Nuovo** → scrivi `C:\tasm2` → **OK**.
+4. Apri un **nuovo** Prompt dei comandi e prova `tasm2 doc MOV`.
+
+**macOS e Linux**
+
+1. Scarica `tasm2-cli-macos-universal.tar.gz` oppure `tasm2-cli-linux-x86_64.tar.gz`.
+2. Estrai l'archivio e sposta i programmi in una cartella del PATH:
+   ```sh
+   tar -xzf tasm2-cli-*.tar.gz
+   sudo mv tasm2 tasm2-tui /usr/local/bin/
+   ```
+3. Solo su macOS, sblocca i programmi non firmati:
+   ```sh
+   sudo xattr -d com.apple.quarantine /usr/local/bin/tasm2 /usr/local/bin/tasm2-tui
+   ```
+4. Prova `tasm2 doc MOV`.
+
+</details>
+
+<details>
+<summary><b>🧩 Estensione VS Code</b></summary>
+
+1. Installa prima i **programmi da terminale** (sezione sopra): l'estensione li usa per controllare ed eseguire il codice.
+2. Scarica `tasm2-asm8086.vsix`.
+3. In VS Code: pannello **Estensioni** → menu **⋯** in alto → **Installa da VSIX...** → scegli il file.
+4. Apri un file `.asm`:
+   - gli errori compaiono sottolineati quando salvi;
+   - passando il mouse su un'istruzione o un registro leggi la spiegazione;
+   - ▶ (Ctrl+F5) esegue il programma, 🐞 apre il debugger passo-passo.
+5. Se compare *"programma tasm2 non trovato"*: **Impostazioni** → cerca `tasm2.path` e scrivi il percorso completo di `tasm2` (e `tasm2.tuiPath` per `tasm2-tui`).
+
+</details>
 
 ## Cosa sa fare
 
@@ -40,7 +157,9 @@ tasm2-tui programma.asm      # debugger nel terminale
 
 Codici di uscita: `0` ok, `1` errori nel codice, `2` errore durante l'esecuzione.
 
-## Compilare dai sorgenti
+Le impostazioni vengono salvate in `%APPDATA%\TASM2` (Windows), `~/Library/Application Support/TASM2` (macOS), `~/.config/tasm2` (Linux) o nel browser.
+
+## Per sviluppatori: compilare dai sorgenti
 
 Servono CMake 3.16+ e un compilatore C++17. GLFW e FTXUI vengono scaricati in automatico.
 
@@ -50,13 +169,11 @@ cmake --build build -j
 ctest --test-dir build          # test del motore + esecuzione degli esempi
 ```
 
-- **Linux**: installa prima `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`. I dialoghi Apri/Salva usano `zenity` o `kdialog`.
+- **Linux**: installa prima `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
 - **Web**: `emcmake cmake -S . -B build-web && cmake --build build-web`, poi servi la cartella con `python3 -m http.server`.
 - **Estensione VS Code**: `cd vscode && npx @vscode/vsce package`.
 - Opzioni CMake: `TASM2_GUI`, `TASM2_CLI`, `TASM2_TUI`, `TASM2_TESTS` (tutte `ON` di default).
 
-## Note
+Il motore (parser ed esecutore) è in `src/parser` e `src/executor`: una correzione lì vale per tutte le edizioni.
 
-- **macOS**: l'app non è firmata da Apple. La prima volta aprila con tasto destro → *Apri*.
-- Le impostazioni vengono salvate in `%APPDATA%\TASM2` (Windows), `~/Library/Application Support/TASM2` (macOS), `~/.config/tasm2` (Linux) o nel browser.
-- Ogni push su `master` compila e testa il progetto su Linux e Windows. Un tag `v*` compila tutte le edizioni, macOS compreso, e pubblica una Release.
+**Pubblicare una nuova versione**: ogni push su `master` compila e testa il progetto su Linux e Windows. Un tag `v*` (es. `git tag v1.2.0 && git push origin v1.2.0`) compila tutte le edizioni, macOS compreso, e pubblica una Release con i file da scaricare.
