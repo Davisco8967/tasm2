@@ -12,6 +12,7 @@
 #include <app/AppState.h>
 #include <app/Settings.h>
 #include <app/Actions.h>
+#include <filesystem/FileManager.h>
 #include <platform/Paths.h>
 #include <ui/MenuBar.h>
 #include <ui/Theme.h>
@@ -108,7 +109,7 @@ static void renderFrame()
     }
 }
 
-int main()
+int main(int argc, char **argv)
 {
     if (!glfwInit())
     {
@@ -147,7 +148,9 @@ int main()
     ImGui::CreateContext();
     iniPath = Paths::configFile("imgui.ini");
     ImGui::GetIO().IniFilename = iniPath.c_str();
+    ImGui::GetIO().Fonts->AddFontDefaultVector();
     ImGuiStyle &style = ImGui::GetStyle();
+    style.FontSizeBase = 15.0f;
     style.ScaleAllSizes(mainScale);
     style.FontScaleDpi = mainScale;
     ImGui_ImplGlfw_InitForOpenGL(window, true);
@@ -155,6 +158,10 @@ int main()
 
     initAppState(state);
     Settings::load(state);
+    if (argc > 1)
+    {
+        FileManager::loadPath(state, argv[1]);
+    }
 
 #ifdef __EMSCRIPTEN__
     ImGui_ImplGlfw_InstallEmscriptenCallbacks(window, "#canvas");

@@ -38,6 +38,7 @@ void Theme::apply(const AppState &state)
     ImVec4 accentActive = scaleColor(accent, 0.8f);
 
     ImGuiStyle &style = ImGui::GetStyle();
+    style.FontScaleMain = state.fontScale;
     style.FrameRounding = 6.0f;
     style.GrabRounding = 6.0f;
     style.Colors[ImGuiCol_Button] = accent;

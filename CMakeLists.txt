@@ -37,11 +37,26 @@ add_library(tasm2_core STATIC
 target_include_directories(tasm2_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(tasm2_core PUBLIC TASM2_VERSION="${PROJECT_VERSION}")
 
+# Example programs embedded in the binaries (also used as CLI tests).
+file(GLOB EXAMPLE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/examples/*.asm)
+list(SORT EXAMPLE_SOURCES)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${EXAMPLE_SOURCES})
+set(EXAMPLES_CONTENT "")
+foreach(EXAMPLE_FILE ${EXAMPLE_SOURCES})
+    get_filename_component(EXAMPLE_FILE_NAME ${EXAMPLE_FILE} NAME)
+    file(READ ${EXAMPLE_FILE} EXAMPLE_TEXT)
+    string(APPEND EXAMPLES_CONTENT "    {\"${EXAMPLE_FILE_NAME}\", R\"TASM2EXAMPLE(${EXAMPLE_TEXT})TASM2EXAMPLE\"},\n")
+endforeach()
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/ExamplesData.h.tmp
+    "struct EmbeddedExample\n{\n    const char *fileName;\n    const char *source;\n};\n\nstatic const EmbeddedExample embeddedExamples[] = {\n${EXAMPLES_CONTENT}};\n")
+configure_file(${CMAKE_CURRENT_BINARY_DIR}/generated/ExamplesData.h.tmp ${CMAKE_CURRENT_BINARY_DIR}/generated/ExamplesData.h COPYONLY)
+
 # Application state, settings and file handling (no GUI toolkit needed).
 set(APP_SOURCES
     src/app/AppState.cpp
     src/app/Settings.cpp
     src/app/Actions.cpp
+    src/app/Examples.cpp
     src/filesystem/FileManager.cpp
     src/platform/Paths.cpp
 )
@@ -53,6 +68,7 @@ else()
 endif()
 add_library(tasm2_app STATIC ${APP_SOURCES})
 target_link_libraries(tasm2_app PUBLIC tasm2_core)
+target_include_directories(tasm2_app PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 if(WIN32)
     target_link_libraries(tasm2_app PUBLIC comdlg32)
 elseif(APPLE AND NOT EMSCRIPTEN)

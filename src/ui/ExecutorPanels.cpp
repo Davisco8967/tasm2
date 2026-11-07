@@ -1,9 +1,29 @@
 #include "ui/ExecutorPanels.h"
 #include "ui/ValueFormat.h"
 #include "ui/DataView.h"
+#include "docs/Documentation.h"
 #include <imgui/imgui.h>
 #include <string>
 #include <vector>
+
+static void wrappedTooltip(const char *text)
+{
+    ImGui::BeginTooltip();
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
+    ImGui::TextUnformatted(text);
+    ImGui::PopTextWrapPos();
+    ImGui::EndTooltip();
+}
+
+static void registerName(const char *name)
+{
+    ImGui::TextUnformatted(name);
+    std::string note;
+    if (ImGui::IsItemHovered() && Documentation::lookupRegister(name, note))
+    {
+        wrappedTooltip(note.c_str());
+    }
+}
 
 void ExecutorPanels::renderMainRegisters(AppState &state, const MachineState &machine)
 {
@@ -21,7 +41,7 @@ void ExecutorPanels::renderMainRegisters(AppState &state, const MachineState &ma
             {
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
-                ImGui::TextUnformatted(names[index]);
+                registerName(names[index]);
                 ImGui::TableSetColumnIndex(1);
                 ImGui::TextUnformatted(ValueFormat::formatRegisterWord(values[index], state.encoding).c_str());
             }
@@ -46,7 +66,7 @@ void ExecutorPanels::renderMainRegisters(AppState &state, const MachineState &ma
                 std::string lowText = std::string(lowNames[index]) + "=" + ValueFormat::formatRegisterByte(low, state.encoding);
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
-                ImGui::TextUnformatted(names[index]);
+                registerName(names[index]);
                 ImGui::TableSetColumnIndex(1);
                 ImGui::TextUnformatted(highText.c_str());
                 ImGui::TableSetColumnIndex(2);
@@ -71,7 +91,7 @@ void ExecutorPanels::renderPointers(AppState &state, const MachineState &machine
         {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
-            ImGui::TextUnformatted(names[index]);
+            registerName(names[index]);
             ImGui::TableSetColumnIndex(1);
             ImGui::TextUnformatted(ValueFormat::formatRegisterWord(values[index], state.encoding).c_str());
         }
@@ -93,7 +113,7 @@ void ExecutorPanels::renderSegments(AppState &state, const MachineState &machine
         {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
-            ImGui::TextUnformatted(names[index]);
+            registerName(names[index]);
             ImGui::TableSetColumnIndex(1);
             ImGui::TextUnformatted(ValueFormat::formatRegisterWord(values[index], state.encoding).c_str());
         }
@@ -111,11 +131,25 @@ void ExecutorPanels::renderFlags(const MachineState &machine)
         ImGui::TableHeadersRow();
         const char *names[9] = {"C (Carry)", "Z (Zero)", "S (Sign)", "O (Overflow)", "P (Parity)", "A (Auxiliary)", "T (Trap)", "I (Interrupt)", "D (Direction)"};
         bool values[9] = {machine.carryFlag, machine.zeroFlag, machine.signFlag, machine.overflowFlag, machine.parityFlag, machine.auxiliaryFlag, machine.trapFlag, machine.interruptFlag, machine.directionFlag};
+        const char *notes[9] = {
+            "Carry: vale 1 se l'ultima operazione senza segno ha avuto un riporto o un prestito. Usato da JC, JNC, JB, JA, ADC, SBB.",
+            "Zero: vale 1 se il risultato dell'ultima operazione è zero. Usato da JE/JZ e JNE/JNZ.",
+            "Sign: copia il bit più alto del risultato. Vale 1 se il risultato, letto con segno, è negativo.",
+            "Overflow: vale 1 se il risultato con segno non sta nel registro (es. 127 + 1 su 8 bit). Usato da JO, JG, JL.",
+            "Parity: vale 1 se il byte basso del risultato ha un numero pari di bit a 1.",
+            "Auxiliary: riporto dal bit 3 al bit 4. Serve alle istruzioni BCD come AAA e DAA.",
+            "Trap: esecuzione passo-passo del processore (non usato dal simulatore).",
+            "Interrupt: se vale 1 gli interrupt hardware sono abilitati. Si cambia con STI e CLI.",
+            "Direction: 0 = le istruzioni su stringhe avanzano (CLD), 1 = tornano indietro (STD)."};
         for (int index = 0; index < 9; index = index + 1)
         {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::TextUnformatted(names[index]);
+            if (ImGui::IsItemHovered())
+            {
+                wrappedTooltip(notes[index]);
+            }
             ImGui::TableSetColumnIndex(1);
             if (values[index])
             {

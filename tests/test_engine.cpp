@@ -6,6 +6,7 @@
 #include "executor/Executor.h"
 #include "executor/Registers.h"
 #include "executor/Memory.h"
+#include "app/Examples.h"
 
 namespace
 {
@@ -369,8 +370,22 @@ namespace
     }
 }
 
+namespace
+{
+    void test_embedded_examples_have_no_errors()
+    {
+        assert(Examples::count() >= 10);
+        for (int index = 0; index < Examples::count(); index = index + 1)
+        {
+            assert(Examples::title(index).empty() == false);
+            parseOk(Examples::source(index));
+        }
+    }
+}
+
 void runEngineTests()
 {
+    test_embedded_examples_have_no_errors();
     test_offset_prints_string();
     test_print_string_without_dollar_is_error();
     test_proc_call_and_end_entry();

@@ -1,8 +1,19 @@
 #include "ui/MenuBar.h"
 #include "app/Actions.h"
 #include "app/Settings.h"
+#include "app/Examples.h"
 #include "filesystem/FileManager.h"
 #include <imgui/imgui.h>
+#include <string>
+
+static std::string shortcutText(const std::string &key)
+{
+#if defined(__APPLE__) && !defined(__EMSCRIPTEN__)
+    return "Cmd+" + key;
+#else
+    return "Ctrl+" + key;
+#endif
+}
 
 void MenuBar::render(AppState &state)
 {
@@ -10,17 +21,49 @@ void MenuBar::render(AppState &state)
     {
         if (ImGui::BeginMenu("File"))
         {
-            if (ImGui::MenuItem("Nuovo file", "Ctrl+N"))
+            if (ImGui::MenuItem("Nuovo file", shortcutText("N").c_str()))
             {
                 Actions::requestNew(state);
             }
-            if (ImGui::MenuItem("Apri file", "Ctrl+O"))
+            if (ImGui::MenuItem("Apri file...", shortcutText("O").c_str()))
             {
                 Actions::requestOpen(state);
             }
-            if (ImGui::MenuItem("Salva file", "Ctrl+S"))
+            if (ImGui::BeginMenu("Apri un esempio"))
+            {
+                for (int index = 0; index < Examples::count(); index = index + 1)
+                {
+                    if (ImGui::MenuItem(Examples::title(index).c_str()))
+                    {
+                        Actions::requestExample(state, index);
+                    }
+                }
+                ImGui::EndMenu();
+            }
+            ImGui::Separator();
+            bool hasDocument = (state.currentScreen != SCREEN_WELCOME);
+            if (ImGui::MenuItem("Salva", shortcutText("S").c_str(), false, hasDocument))
             {
                 FileManager::saveFile(state);
+            }
+            if (ImGui::MenuItem("Salva con nome...", shortcutText("Shift+S").c_str(), false, hasDocument))
+            {
+                FileManager::saveFileAs(state);
+            }
+#ifndef __EMSCRIPTEN__
+            ImGui::Separator();
+            if (ImGui::MenuItem("Esci", shortcutText("Q").c_str()))
+            {
+                Actions::requestQuit(state);
+            }
+#endif
+            ImGui::EndMenu();
+        }
+        if (state.currentScreen == SCREEN_IDE && ImGui::BeginMenu("Esegui"))
+        {
+            if (ImGui::MenuItem("Esegui il programma", "F5"))
+            {
+                Actions::runProgram(state);
             }
             ImGui::EndMenu();
         }
@@ -118,6 +161,14 @@ void MenuBar::render(AppState &state)
             }
 
             ImGui::Separator();
+            ImGui::TextUnformatted("Dimensione del testo");
+            ImGui::SetNextItemWidth(160.0f);
+            if (ImGui::SliderFloat("##fontScale", &state.fontScale, 0.8f, 2.0f, "%.1fx"))
+            {
+                settingsChanged = true;
+            }
+
+            ImGui::Separator();
             ImGui::TextUnformatted("Colore di accento");
             float accentColor[3];
             accentColor[0] = state.accentR;
@@ -140,7 +191,7 @@ void MenuBar::render(AppState &state)
         }
         if (ImGui::BeginMenu("Aiuto"))
         {
-            if (ImGui::MenuItem("Guida e documentazione"))
+            if (ImGui::MenuItem("Guida e documentazione", "F1"))
             {
                 state.showHelpWindow = true;
             }

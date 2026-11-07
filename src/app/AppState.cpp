@@ -31,4 +31,7 @@ void initAppState(AppState &state)
     state.accentB = 0.98f;
     state.showCreditsWindow = false;
     state.errorMessage = "";
+    state.pendingExample = -1;
+    state.pendingEditorLine = -1;
+    state.fontScale = 1.0f;
 }

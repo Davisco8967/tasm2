@@ -1,6 +1,7 @@
 #include "ui/WelcomeScreen.h"
 #include "ui/Texture.h"
 #include "app/Actions.h"
+#include "app/Examples.h"
 #include <imgui/imgui.h>
 
 #include "LogoData.h"
@@ -87,6 +88,28 @@ void WelcomeScreen::render(AppState &state)
 
     ImGui::PopStyleVar();
     ImGui::PopStyleColor(2);
+
+    ImGui::Dummy(ImVec2(0.0f, 30.0f));
+    float listWidth = rowWidth;
+    ImGui::SetCursorPosX(rowStartX);
+    ImGui::TextDisabled("Oppure parti da un esempio commentato:");
+    ImGui::SetCursorPosX(rowStartX);
+    ImGui::BeginChild("ExamplesList", ImVec2(listWidth, 0.0f), ImGuiChildFlags_None);
+    if (ImGui::BeginTable("Examples", 2))
+    {
+        for (int index = 0; index < Examples::count(); index = index + 1)
+        {
+            ImGui::TableNextColumn();
+            ImGui::PushID(index);
+            if (ImGui::Selectable(Examples::title(index).c_str()))
+            {
+                Actions::requestExample(state, index);
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    ImGui::EndChild();
 
     ImGui::End();
 }

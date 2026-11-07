@@ -16,9 +16,26 @@ void Shortcuts::handle(AppState &state)
     {
         Actions::requestOpen(state);
     }
-    if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S))
+    bool hasDocument = (state.currentScreen != SCREEN_WELCOME);
+    if (io.KeyCtrl && io.KeyShift == false && ImGui::IsKeyPressed(ImGuiKey_S) && hasDocument)
     {
         FileManager::saveFile(state);
+    }
+    if (io.KeyCtrl && io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_S) && hasDocument)
+    {
+        FileManager::saveFileAs(state);
+    }
+    if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Q))
+    {
+        Actions::requestQuit(state);
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_F1))
+    {
+        state.showHelpWindow = true;
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_F5) && state.currentScreen == SCREEN_IDE)
+    {
+        Actions::runProgram(state);
     }
 
     if (io.WantTextInput)

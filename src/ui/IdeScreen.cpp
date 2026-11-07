@@ -1,5 +1,8 @@
 #include "ui/IdeScreen.h"
+#include "ui/AsmLanguage.h"
+#include "app/Actions.h"
 #include "parser/Parser.h"
+#include "parser/Tokens.h"
 #include "intellisense/Intellisense.h"
 #include <imgui/imgui.h>
 #include <TextEditor.h>
@@ -7,28 +10,69 @@
 
 static TextEditor codeEditor;
 static bool editorConfigured = false;
+static int appliedTheme = -1;
 
 static void configureEditor()
 {
     codeEditor.SetShowWhitespaces(false);
+    codeEditor.SetTabSize(4);
+    codeEditor.SetLanguageDefinition(AsmLanguage::definition());
     editorConfigured = true;
+}
+
+static void applyEditorTheme(const AppState &state)
+{
+    int theme = (int)state.themeMode;
+    if (theme == appliedTheme)
+    {
+        return;
+    }
+    codeEditor.SetPalette(AsmLanguage::palette(state.themeMode == THEME_LIGHT));
+    appliedTheme = theme;
 }
 
 static void runParse(AppState &state)
 {
-    std::string source = codeEditor.GetText();
-    ParseResult result = Parser::parseSource(source);
+    ParseResult result = Parser::parseSource(state.content);
     state.stackLines = result.stackLines;
     state.dataLines = result.dataLines;
     state.codeLines = result.codeLines;
     state.parseErrors = result.errors;
+    state.entryLabel = result.entryLabel;
 
     TextEditor::ErrorMarkers markers;
     for (size_t index = 0; index < result.errors.size(); index = index + 1)
     {
-        markers[result.errors[index].lineNumber] = result.errors[index].message;
+        int line = result.errors[index].lineNumber;
+        if (markers.count(line) != 0)
+        {
+            markers[line] = markers[line] + "\n" + result.errors[index].message;
+        }
+        else
+        {
+            markers[line] = result.errors[index].message;
+        }
     }
     codeEditor.SetErrorMarkers(markers);
+}
+
+static void moveCursorToLine(int lineNumber)
+{
+    int line = lineNumber - 1;
+    if (line < 0)
+    {
+        line = 0;
+    }
+    codeEditor.SetCursorPosition(TextEditor::Coordinates(line, 0));
+}
+
+static void renderMultiline(const std::string &label, const std::string &text)
+{
+    ImGui::TextDisabled("%s", label.c_str());
+    ImGui::Indent();
+    ImGui::TextWrapped("%s", text.c_str());
+    ImGui::Unindent();
+    ImGui::Spacing();
 }
 
 static void renderSidebarContent(AppState &state)
@@ -43,13 +87,30 @@ static void renderSidebarContent(AppState &state)
 
     if (suggestion.kind == Intellisense::SUGGESTION_OPCODE)
     {
-        ImGui::TextWrapped("Istruzione: %s", suggestion.opcodeDoc.mnemonic.c_str());
+        const Documentation::OpcodeDoc &doc = suggestion.opcodeDoc;
+        ImGui::Text("%s", doc.mnemonic.c_str());
+        ImGui::SameLine();
+        ImGui::TextDisabled("(%s)", doc.category.c_str());
         ImGui::Spacing();
-        ImGui::TextWrapped("Sintassi: %s", suggestion.opcodeDoc.signature.c_str());
-        ImGui::Spacing();
-        ImGui::TextWrapped("Descrizione: %s", suggestion.opcodeDoc.description.c_str());
-        ImGui::Spacing();
-        ImGui::TextWrapped("Risultato: %s", suggestion.opcodeDoc.resultHandling.c_str());
+        renderMultiline("Sintassi", doc.signature);
+        renderMultiline("Cosa fa", doc.description);
+        renderMultiline("Risultato", doc.resultHandling);
+        renderMultiline("Flag modificati", doc.flags);
+        ImGui::TextDisabled("Esempio");
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
+        float lineCount = 1.0f;
+        for (size_t index = 0; index < doc.example.size(); index = index + 1)
+        {
+            if (doc.example[index] == '\n')
+            {
+                lineCount = lineCount + 1.0f;
+            }
+        }
+        float height = lineCount * ImGui::GetTextLineHeightWithSpacing() + ImGui::GetStyle().WindowPadding.y * 2.0f;
+        ImGui::BeginChild("ExampleBox", ImVec2(0.0f, height), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
+        ImGui::TextUnformatted(doc.example.c_str());
+        ImGui::EndChild();
+        ImGui::PopStyleColor();
     }
     else if (suggestion.kind == Intellisense::SUGGESTION_OPCODE_LIST)
     {
@@ -57,25 +118,67 @@ static void renderSidebarContent(AppState &state)
         ImGui::Spacing();
         for (size_t index = 0; index < suggestion.matches.size(); index = index + 1)
         {
-            ImGui::BulletText("%s", suggestion.matches[index].c_str());
+            Documentation::OpcodeDoc doc;
+            if (Documentation::lookupOpcode(suggestion.matches[index], doc))
+            {
+                ImGui::BulletText("%s", doc.signature.c_str());
+            }
+            else
+            {
+                ImGui::BulletText("%s", suggestion.matches[index].c_str());
+            }
         }
     }
     else if (suggestion.kind == Intellisense::SUGGESTION_REGISTER)
     {
-        ImGui::TextWrapped("Registro: %s", suggestion.word.c_str());
+        ImGui::Text("Registro %s", Tokens::toUpper(suggestion.word).c_str());
         ImGui::Spacing();
         ImGui::TextWrapped("%s", suggestion.note.c_str());
     }
     else if (suggestion.kind == Intellisense::SUGGESTION_DIRECTIVE)
     {
-        ImGui::TextWrapped("Direttiva: %s", suggestion.word.c_str());
+        ImGui::Text("Direttiva %s", Tokens::toUpper(suggestion.word).c_str());
         ImGui::Spacing();
         ImGui::TextWrapped("%s", suggestion.note.c_str());
     }
     else
     {
-        ImGui::TextWrapped("Inizia a digitare un'istruzione (es. ADD), un registro (es. AX) o una direttiva (es. .data) per vedere qui i suggerimenti.");
+        ImGui::TextWrapped("Sposta il cursore su un'istruzione (es. ADD), un registro (es. AX) o una direttiva (es. .data) per vederne qui la spiegazione.");
+        ImGui::Spacing();
+        ImGui::TextWrapped("Passa il mouse su un registro nell'editor per un promemoria veloce. La guida completa è nel menu Aiuto (F1).");
     }
+}
+
+static void renderProblems(AppState &state, float height)
+{
+    ImGui::BeginChild("ProblemsPane", ImVec2(0.0f, height), ImGuiChildFlags_Borders);
+    if (state.parseErrors.empty())
+    {
+        ImGui::TextUnformatted("Nessun errore: premi ESEGUI (F5).");
+    }
+    else
+    {
+        ImGui::Text("Errori: %d  (clicca per andare alla riga)", (int)state.parseErrors.size());
+        ImGui::Separator();
+        for (size_t index = 0; index < state.parseErrors.size(); index = index + 1)
+        {
+            const ParseError &error = state.parseErrors[index];
+            std::string label = "Riga " + std::to_string(error.lineNumber) + ": " + error.message;
+            ImGui::PushID((int)index);
+            ImGui::TextWrapped("%s", label.c_str());
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+                ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), ImGui::GetColorU32(ImGuiCol_HeaderHovered, 0.35f));
+            }
+            if (ImGui::IsItemClicked())
+            {
+                moveCursorToLine(error.lineNumber);
+            }
+            ImGui::PopID();
+        }
+    }
+    ImGui::EndChild();
 }
 
 void IdeScreen::render(AppState &state)
@@ -84,6 +187,7 @@ void IdeScreen::render(AppState &state)
     {
         configureEditor();
     }
+    applyEditorTheme(state);
 
     ImGuiViewport *viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -97,52 +201,49 @@ void IdeScreen::render(AppState &state)
         state.editorNeedsReload = false;
         state.editorNeedsParse = true;
     }
+    if (state.pendingEditorLine > 0)
+    {
+        moveCursorToLine(state.pendingEditorLine);
+        state.pendingEditorLine = -1;
+    }
 
     ImVec2 totalSize = ImGui::GetContentRegionAvail();
-    float editorWidth = totalSize.x * 0.70f;
-    float sidebarWidth = totalSize.x - editorWidth - 8.0f;
+    float editorWidth = totalSize.x * 0.66f;
+    float sidebarWidth = totalSize.x - editorWidth - ImGui::GetStyle().ItemSpacing.x;
 
-    ImGui::BeginChild("EditorPane", ImVec2(editorWidth, totalSize.y), true);
+    ImGui::BeginChild("EditorPane", ImVec2(editorWidth, totalSize.y), ImGuiChildFlags_Borders);
     codeEditor.Render("CodeEditor");
     ImGui::EndChild();
 
     if (codeEditor.IsTextChanged())
     {
+        state.content = codeEditor.GetText();
         state.isModified = true;
         state.editorNeedsParse = true;
     }
-
-    ImGui::SameLine();
-
-    ImGui::BeginChild("SidebarPane", ImVec2(sidebarWidth, totalSize.y), true);
-    float buttonHeight = 60.0f;
-    float docsHeight = ImGui::GetContentRegionAvail().y - buttonHeight - 8.0f;
-    ImGui::BeginChild("DocsPane", ImVec2(0.0f, docsHeight), false);
-    renderSidebarContent(state);
-    ImGui::EndChild();
-
-    float sidebarAvailWidth = ImGui::GetContentRegionAvail().x;
-    ImVec2 buttonSize = ImVec2(sidebarAvailWidth, buttonHeight);
-    if (ImGui::Button("ESEGUI", buttonSize))
-    {
-        state.content = codeEditor.GetText();
-        ParseResult runResult = Parser::parseSource(state.content);
-        state.stackLines = runResult.stackLines;
-        state.dataLines = runResult.dataLines;
-        state.codeLines = runResult.codeLines;
-        state.parseErrors = runResult.errors;
-        state.executorNeedsInit = true;
-        state.currentScreen = SCREEN_EXECUTOR;
-    }
-    ImGui::EndChild();
-
-    state.content = codeEditor.GetText();
-
     if (state.editorNeedsParse)
     {
         runParse(state);
         state.editorNeedsParse = false;
     }
+
+    ImGui::SameLine();
+
+    ImGui::BeginChild("SidebarPane", ImVec2(sidebarWidth, totalSize.y), ImGuiChildFlags_Borders);
+    float buttonHeight = ImGui::GetFrameHeight() * 2.2f;
+    float problemsHeight = ImGui::GetTextLineHeightWithSpacing() * 7.0f;
+    float docsHeight = ImGui::GetContentRegionAvail().y - buttonHeight - problemsHeight - ImGui::GetStyle().ItemSpacing.y * 2.0f;
+    ImGui::BeginChild("DocsPane", ImVec2(0.0f, docsHeight), ImGuiChildFlags_None);
+    renderSidebarContent(state);
+    ImGui::EndChild();
+
+    renderProblems(state, problemsHeight);
+
+    if (ImGui::Button("ESEGUI  (F5)", ImVec2(ImGui::GetContentRegionAvail().x, buttonHeight)))
+    {
+        Actions::runProgram(state);
+    }
+    ImGui::EndChild();
 
     ImGui::End();
 }

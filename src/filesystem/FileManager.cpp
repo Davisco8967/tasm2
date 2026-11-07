@@ -51,24 +51,30 @@ static bool reportMissingDialogs(AppState &state)
     return true;
 }
 
+static const char *NEW_FILE_TEMPLATE =
+    "; Nuovo programma Assembly 8086\n"
+    ".MODEL SMALL\n"
+    ".STACK 100h\n"
+    "\n"
+    ".DATA\n"
+    "    ; dichiara qui le variabili, ad esempio:\n"
+    "    ; messaggio DB 'Ciao!$'\n"
+    "\n"
+    ".CODE\n"
+    "inizio:\n"
+    "    mov ax, @data       ; DS deve puntare ai dati\n"
+    "    mov ds, ax\n"
+    "\n"
+    "    ; scrivi qui il tuo programma\n"
+    "\n"
+    "    mov ah, 4Ch         ; termina il programma\n"
+    "    int 21h\n"
+    "END inizio\n";
+
 bool FileManager::newFile(AppState &state)
 {
-    if (reportMissingDialogs(state))
-    {
-        return false;
-    }
-    std::string chosenPath;
-    if (FileDialogs::chooseSavePath(chosenPath) == false)
-    {
-        return false;
-    }
-    if (writeTextFile(chosenPath, "") == false)
-    {
-        state.errorMessage = "Impossibile creare il file: " + chosenPath;
-        return false;
-    }
-    state.filePath = chosenPath;
-    state.content = "";
+    state.filePath = "";
+    state.content = NEW_FILE_TEMPLATE;
     state.isModified = false;
     state.currentScreen = SCREEN_IDE;
     state.editorNeedsReload = true;

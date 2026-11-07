@@ -22,6 +22,7 @@ enum PendingAction
     ACTION_NONE,
     ACTION_NEW,
     ACTION_OPEN,
+    ACTION_OPEN_EXAMPLE,
     ACTION_QUIT
 };
 
@@ -44,6 +45,7 @@ struct AppState
     std::vector<DataSegment> dataLines;
     std::vector<CodeSegment> codeLines;
     std::vector<ParseError> parseErrors;
+    std::string entryLabel;
     bool showHelpWindow;
     bool editorNeedsReload;
     bool editorNeedsParse;
@@ -60,6 +62,9 @@ struct AppState
     float accentB;
     bool showCreditsWindow;
     std::string errorMessage;
+    int pendingExample;
+    int pendingEditorLine;
+    float fontScale;
 };
 
 void initAppState(AppState &state);

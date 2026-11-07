@@ -24,6 +24,7 @@ std::string Settings::serialize(const AppState &state)
     out << "encoding=" << (int)state.encoding << "\n";
     out << "autoPlaySpeed=" << state.autoPlaySpeed << "\n";
     out << "splitMainRegisters=" << splitValue << "\n";
+    out << "fontScale=" << state.fontScale << "\n";
     return out.str();
 }
 
@@ -103,6 +104,14 @@ void Settings::deserialize(AppState &state, const std::string &text)
         else if (key == "autoPlaySpeed")
         {
             state.autoPlaySpeed = (float)std::atof(value.c_str());
+        }
+        else if (key == "fontScale")
+        {
+            float scale = (float)std::atof(value.c_str());
+            if (scale >= 0.8f && scale <= 2.5f)
+            {
+                state.fontScale = scale;
+            }
         }
         else if (key == "splitMainRegisters")
         {

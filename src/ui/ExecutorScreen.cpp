@@ -11,263 +11,27 @@ static bool errorMode = false;
 static char inputFieldBuffer[256] = "";
 static bool wasWaitingForInput = false;
 
-static std::string opcodeMnemonic(OpCode opcode)
-{
-    if (opcode == OP_MOV)
-    {
-        return "MOV";
-    }
-    if (opcode == OP_XCHG)
-    {
-        return "XCHG";
-    }
-    if (opcode == OP_PUSH)
-    {
-        return "PUSH";
-    }
-    if (opcode == OP_POP)
-    {
-        return "POP";
-    }
-    if (opcode == OP_LEA)
-    {
-        return "LEA";
-    }
-    if (opcode == OP_ADD)
-    {
-        return "ADD";
-    }
-    if (opcode == OP_ADC)
-    {
-        return "ADC";
-    }
-    if (opcode == OP_SUB)
-    {
-        return "SUB";
-    }
-    if (opcode == OP_SBB)
-    {
-        return "SBB";
-    }
-    if (opcode == OP_INC)
-    {
-        return "INC";
-    }
-    if (opcode == OP_DEC)
-    {
-        return "DEC";
-    }
-    if (opcode == OP_MUL)
-    {
-        return "MUL";
-    }
-    if (opcode == OP_IMUL)
-    {
-        return "IMUL";
-    }
-    if (opcode == OP_DIV)
-    {
-        return "DIV";
-    }
-    if (opcode == OP_IDIV)
-    {
-        return "IDIV";
-    }
-    if (opcode == OP_NEG)
-    {
-        return "NEG";
-    }
-    if (opcode == OP_CMP)
-    {
-        return "CMP";
-    }
-    if (opcode == OP_AND)
-    {
-        return "AND";
-    }
-    if (opcode == OP_OR)
-    {
-        return "OR";
-    }
-    if (opcode == OP_XOR)
-    {
-        return "XOR";
-    }
-    if (opcode == OP_NOT)
-    {
-        return "NOT";
-    }
-    if (opcode == OP_TEST)
-    {
-        return "TEST";
-    }
-    if (opcode == OP_SHL)
-    {
-        return "SHL";
-    }
-    if (opcode == OP_SHR)
-    {
-        return "SHR";
-    }
-    if (opcode == OP_SAR)
-    {
-        return "SAR";
-    }
-    if (opcode == OP_ROL)
-    {
-        return "ROL";
-    }
-    if (opcode == OP_ROR)
-    {
-        return "ROR";
-    }
-    if (opcode == OP_RCL)
-    {
-        return "RCL";
-    }
-    if (opcode == OP_RCR)
-    {
-        return "RCR";
-    }
-    if (opcode == OP_JMP)
-    {
-        return "JMP";
-    }
-    if (opcode == OP_JE)
-    {
-        return "JE";
-    }
-    if (opcode == OP_JNE)
-    {
-        return "JNE";
-    }
-    if (opcode == OP_JZ)
-    {
-        return "JZ";
-    }
-    if (opcode == OP_JNZ)
-    {
-        return "JNZ";
-    }
-    if (opcode == OP_JG)
-    {
-        return "JG";
-    }
-    if (opcode == OP_JGE)
-    {
-        return "JGE";
-    }
-    if (opcode == OP_JL)
-    {
-        return "JL";
-    }
-    if (opcode == OP_JLE)
-    {
-        return "JLE";
-    }
-    if (opcode == OP_JA)
-    {
-        return "JA";
-    }
-    if (opcode == OP_JAE)
-    {
-        return "JAE";
-    }
-    if (opcode == OP_JB)
-    {
-        return "JB";
-    }
-    if (opcode == OP_JBE)
-    {
-        return "JBE";
-    }
-    if (opcode == OP_JC)
-    {
-        return "JC";
-    }
-    if (opcode == OP_JNC)
-    {
-        return "JNC";
-    }
-    if (opcode == OP_JO)
-    {
-        return "JO";
-    }
-    if (opcode == OP_JNO)
-    {
-        return "JNO";
-    }
-    if (opcode == OP_JS)
-    {
-        return "JS";
-    }
-    if (opcode == OP_JNS)
-    {
-        return "JNS";
-    }
-    if (opcode == OP_LOOP)
-    {
-        return "LOOP";
-    }
-    if (opcode == OP_CALL)
-    {
-        return "CALL";
-    }
-    if (opcode == OP_RET)
-    {
-        return "RET";
-    }
-    if (opcode == OP_INT)
-    {
-        return "INT";
-    }
-    if (opcode == OP_NOP)
-    {
-        return "NOP";
-    }
-    if (opcode == OP_HLT)
-    {
-        return "HLT";
-    }
-    return "";
-}
-
 static std::string instructionText(const CodeSegment &segment)
 {
     std::string text;
-    if (segment.isLabel && segment.labelName.empty() == false)
+    for (size_t index = 0; index < segment.sourceText.size(); index = index + 1)
     {
-        text = segment.labelName + ":";
-    }
-    if (segment.opcode != OP_NONE)
-    {
-        if (text.empty() == false)
+        if (segment.sourceText[index] == '\t')
         {
-            text = text + " ";
+            text += "    ";
         }
-        text = text + opcodeMnemonic(segment.opcode);
-        if (segment.operand1.empty() == false)
+        else
         {
-            text = text + " " + segment.operand1;
-        }
-        if (segment.operand2.empty() == false)
-        {
-            text = text + ", " + segment.operand2;
+            text += segment.sourceText[index];
         }
     }
-    if (segment.isComment && segment.commentText.empty() == false)
+    size_t start = text.find_first_not_of(' ');
+    if (start == std::string::npos)
     {
-        if (text.empty() == false)
-        {
-            text = text + "  ";
-        }
-        text = text + segment.commentText;
+        return " ";
     }
-    if (text.empty())
-    {
-        text = " ";
-    }
-    return text;
+    size_t end = text.find_last_not_of(" \r");
+    return text.substr(start, end - start + 1);
 }
 
 static void renderCode(AppState &state)
@@ -380,11 +144,20 @@ static void renderControls(AppState &state)
 
 static void renderErrors(AppState &state)
 {
-    ImGui::TextUnformatted("Errori di parsing - correggi nell'IDE prima di eseguire:");
+    ImGui::TextUnformatted("Il programma contiene errori: correggili nell'IDE prima di eseguire.");
+    ImGui::TextDisabled("Clicca su un errore per tornare all'editor sulla riga giusta.");
     ImGui::Separator();
     for (size_t index = 0; index < state.parseErrors.size(); index = index + 1)
     {
-        ImGui::Text("Riga %d: %s", state.parseErrors[index].lineNumber, state.parseErrors[index].message.c_str());
+        const ParseError &error = state.parseErrors[index];
+        std::string label = "Riga " + std::to_string(error.lineNumber) + ": " + error.message;
+        ImGui::PushID((int)index);
+        if (ImGui::Selectable(label.c_str()))
+        {
+            state.pendingEditorLine = error.lineNumber;
+            state.currentScreen = SCREEN_IDE;
+        }
+        ImGui::PopID();
     }
     ImGui::Spacing();
     if (ImGui::Button("Torna all'IDE", ImVec2(200.0f, 40.0f)))
@@ -480,6 +253,7 @@ void ExecutorScreen::render(AppState &state)
             parseResult.dataLines = state.dataLines;
             parseResult.codeLines = state.codeLines;
             parseResult.errors = state.parseErrors;
+            parseResult.entryLabel = state.entryLabel;
             Executor::init(state.execCtx, parseResult);
         }
     }
