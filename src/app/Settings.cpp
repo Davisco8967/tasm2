@@ -4,6 +4,28 @@
 #include <cstdlib>
 #include "platform/Paths.h"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+EM_JS_DEPS(tasm2Settings, "$UTF8ToString,$stringToNewUTF8");
+
+EM_JS(char *, tasm2LoadStoredSettings, (), {
+    var text = '';
+    try {
+        text = window.localStorage.getItem('tasm2-settings') || '';
+    } catch (error) {
+    }
+    return stringToNewUTF8(text);
+});
+
+EM_JS(void, tasm2StoreSettings, (const char *text), {
+    try {
+        window.localStorage.setItem('tasm2-settings', UTF8ToString(text));
+    } catch (error) {
+    }
+});
+#endif
+
 std::string Settings::serialize(const AppState &state)
 {
     std::ostringstream out;
@@ -130,6 +152,12 @@ void Settings::deserialize(AppState &state, const std::string &text)
 
 void Settings::load(AppState &state)
 {
+#ifdef __EMSCRIPTEN__
+    char *stored = tasm2LoadStoredSettings();
+    Settings::deserialize(state, stored);
+    std::free(stored);
+    return;
+#endif
     std::ifstream file(Paths::configFile("settings.ini").c_str());
     if (file.is_open() == false)
     {
@@ -143,6 +171,10 @@ void Settings::load(AppState &state)
 
 void Settings::save(const AppState &state)
 {
+#ifdef __EMSCRIPTEN__
+    tasm2StoreSettings(Settings::serialize(state).c_str());
+    return;
+#endif
     std::ofstream file(Paths::configFile("settings.ini").c_str());
     if (file.is_open() == false)
     {

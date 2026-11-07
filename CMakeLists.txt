@@ -163,6 +163,7 @@ if(TASM2_GUI)
 
     if(EMSCRIPTEN)
         set_target_properties(TASM2_IDE PROPERTIES OUTPUT_NAME index SUFFIX ".html")
+        target_compile_definitions(TASM2_IDE PRIVATE IMGUI_IMPL_OPENGL_ES3)
         target_compile_options(TASM2_IDE PRIVATE --use-port=contrib.glfw3)
         target_link_options(TASM2_IDE PRIVATE
             --use-port=contrib.glfw3 -sUSE_WEBGL2=1 -sFULL_ES3=1 -sALLOW_MEMORY_GROWTH=1
@@ -185,6 +186,9 @@ if(TASM2_GUI)
     if(WIN32)
         set_target_properties(TASM2_IDE PROPERTIES WIN32_EXECUTABLE TRUE)
         target_link_options(TASM2_IDE PRIVATE ${TASM2_STATIC_RUNTIME})
+        if(MSVC)
+            target_link_options(TASM2_IDE PRIVATE /ENTRY:mainCRTStartup)
+        endif()
     elseif(APPLE AND NOT EMSCRIPTEN)
         target_compile_definitions(TASM2_IDE PRIVATE GL_SILENCE_DEPRECATION)
         set_target_properties(TASM2_IDE PROPERTIES

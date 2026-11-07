@@ -7,6 +7,7 @@
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#include <GLFW/emscripten_glfw3.h>
 #endif
 
 #include <app/AppState.h>
@@ -28,6 +29,17 @@ static GLFWwindow *window = nullptr;
 static AppState state;
 static std::string iniPath;
 static std::string lastTitle;
+
+#ifdef __EMSCRIPTEN__
+extern "C" EMSCRIPTEN_KEEPALIVE void tasm2WebFileLoaded(const char *name, const char *content)
+{
+    state.filePath = name;
+    state.content = content;
+    state.isModified = false;
+    state.currentScreen = SCREEN_IDE;
+    state.editorNeedsReload = true;
+}
+#endif
 
 static void updateWindowTitle()
 {
@@ -148,6 +160,9 @@ int main(int argc, char **argv)
     ImGui::CreateContext();
     iniPath = Paths::configFile("imgui.ini");
     ImGui::GetIO().IniFilename = iniPath.c_str();
+#ifdef __EMSCRIPTEN__
+    ImGui::GetIO().IniFilename = nullptr;
+#endif
     ImGui::GetIO().Fonts->AddFontDefaultVector();
     ImGuiStyle &style = ImGui::GetStyle();
     style.FontSizeBase = 15.0f;
@@ -164,7 +179,7 @@ int main(int argc, char **argv)
     }
 
 #ifdef __EMSCRIPTEN__
-    ImGui_ImplGlfw_InstallEmscriptenCallbacks(window, "#canvas");
+    emscripten_glfw_make_canvas_resizable(window, "window", nullptr);
     emscripten_set_main_loop(renderFrame, 0, true);
 #else
     while (state.confirmedQuit == false)

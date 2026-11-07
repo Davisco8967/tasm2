@@ -56,15 +56,48 @@ bool FileDialogs::chooseSavePath(std::string &outPath)
 }
 
 #elif defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+
+EM_JS_DEPS(tasm2FileDialogs, "$UTF8ToString,$ccall");
+
+EM_JS(void, tasm2OpenFilePicker, (), {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.asm,.ASM,.txt';
+    input.onchange = function() {
+        var file = input.files[0];
+        if (!file) {
+            return;
+        }
+        var reader = new FileReader();
+        reader.onload = function() {
+            Module.ccall('tasm2WebFileLoaded', null, ['string', 'string'], [file.name, reader.result]);
+        };
+        reader.readAsText(file);
+    };
+    input.click();
+});
+
+EM_JS(void, tasm2DownloadFile, (const char *name, const char *content), {
+    var blob = new Blob([UTF8ToString(content)], {type: 'text/plain'});
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = UTF8ToString(name);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function() { URL.revokeObjectURL(link.href); }, 1000);
+});
 
 bool FileDialogs::available()
 {
-    return false;
+    return true;
 }
 
 bool FileDialogs::chooseOpenPath(std::string &outPath)
 {
     (void)outPath;
+    tasm2OpenFilePicker();
     return false;
 }
 
@@ -72,6 +105,11 @@ bool FileDialogs::chooseSavePath(std::string &outPath)
 {
     (void)outPath;
     return false;
+}
+
+void FileDialogs::downloadFile(const std::string &name, const std::string &content)
+{
+    tasm2DownloadFile(name.c_str(), content.c_str());
 }
 
 #else

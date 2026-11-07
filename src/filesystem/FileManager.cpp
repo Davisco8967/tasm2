@@ -111,6 +111,28 @@ bool FileManager::openFile(AppState &state)
     return loadPath(state, chosenPath);
 }
 
+#ifdef __EMSCRIPTEN__
+static std::string downloadName(const AppState &state)
+{
+    if (state.filePath.empty())
+    {
+        return "programma.asm";
+    }
+    return state.filePath;
+}
+
+bool FileManager::saveFileAs(AppState &state)
+{
+    FileDialogs::downloadFile(downloadName(state), state.content);
+    state.isModified = false;
+    return true;
+}
+
+bool FileManager::saveFile(AppState &state)
+{
+    return saveFileAs(state);
+}
+#else
 bool FileManager::saveFileAs(AppState &state)
 {
     if (reportMissingDialogs(state))
@@ -146,3 +168,4 @@ bool FileManager::saveFile(AppState &state)
     state.isModified = false;
     return true;
 }
+#endif
