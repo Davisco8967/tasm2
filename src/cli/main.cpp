@@ -8,6 +8,8 @@
 #include "parser/Parser.h"
 #include "executor/Executor.h"
 #include "ui/ValueFormat.h"
+#include "docs/Documentation.h"
+#include "parser/Tokens.h"
 
 #ifdef _WIN32
 #include <io.h>
@@ -44,6 +46,7 @@ namespace
             "  tasm2 run   FILE.asm   esegue il programma (l'input da tastiera arriva da stdin)\n"
             "  tasm2 check FILE.asm   controlla gli errori senza eseguire\n"
             "  tasm2 trace FILE.asm   esegue e mostra registri e flag dopo ogni istruzione\n"
+            "  tasm2 doc PAROLA       spiega un'istruzione, un registro o una direttiva\n"
             "  tasm2 FILE.asm         come 'run'\n"
             "\n"
             "Opzioni:\n"
@@ -121,7 +124,7 @@ namespace
         {
             options.command = positional[0];
             options.filePath = positional[1];
-            return options.command == "run" || options.command == "check" || options.command == "trace";
+            return options.command == "run" || options.command == "check" || options.command == "trace" || options.command == "doc";
         }
         return false;
     }
@@ -352,6 +355,31 @@ namespace
     }
 }
 
+static int printDocumentation(const std::string &word)
+{
+    Documentation::OpcodeDoc doc;
+    std::string note;
+    if (Documentation::lookupOpcode(word, doc))
+    {
+        std::printf("%s  (%s)\n\nSintassi:   %s\nCosa fa:    %s\nRisultato:  %s\nFlag:       %s\n\nEsempio:\n%s\n",
+                    doc.mnemonic.c_str(), doc.category.c_str(), doc.signature.c_str(), doc.description.c_str(),
+                    doc.resultHandling.c_str(), doc.flags.c_str(), doc.example.c_str());
+        return 0;
+    }
+    if (Documentation::lookupRegister(word, note))
+    {
+        std::printf("Registro %s\n\n%s\n", Tokens::toUpper(word).c_str(), note.c_str());
+        return 0;
+    }
+    if (Documentation::lookupDirective(word, note))
+    {
+        std::printf("Direttiva %s\n\n%s\n", Tokens::toUpper(word).c_str(), note.c_str());
+        return 0;
+    }
+    std::fprintf(stderr, "Nessuna documentazione per: %s\n", word.c_str());
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
 #ifdef _WIN32
@@ -372,6 +400,10 @@ int main(int argc, char **argv)
     {
         std::printf("tasm2 %s\n", TASM2_VERSION);
         return 0;
+    }
+    if (options.command == "doc")
+    {
+        return printDocumentation(options.filePath);
     }
     std::string source;
     if (readFile(options.filePath, source) == false)

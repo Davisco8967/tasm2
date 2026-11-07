@@ -1,0 +1,55 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Assembly 8086 (TASM2)",
+  "scopeName": "source.asm8086",
+  "patterns": [
+    {
+      "name": "comment.line.semicolon.asm8086",
+      "match": ";.*$"
+    },
+    {
+      "name": "string.quoted.single.asm8086",
+      "match": "'[^']*'"
+    },
+    {
+      "name": "string.quoted.double.asm8086",
+      "match": "\"[^\"]*\""
+    },
+    {
+      "name": "keyword.control.directive.asm8086",
+      "match": "(?i)\\.(model|stack|data\\??|code|const|fardata\\??|startup|exit|8086|186|286|386)\\b"
+    },
+    {
+      "name": "keyword.other.directive.asm8086",
+      "match": "(?i)\\b(db|dw|dd|dup|equ|proc|endp|end|macro|endm|offset|seg|ptr|byte|word|dword|near|far|assume|segment|ends|model|dataseg|codeseg|stack|startupcode|exitcode|ideal|small|rep|repe|repz|repne|repnz)\\b"
+    },
+    {
+      "name": "keyword.mnemonic.asm8086",
+      "match": "(?i)\\b(aaa|aad|aam|aas|adc|add|and|call|cbw|clc|cld|cli|cmc|cmp|cmpsb|cmpsw|cwd|daa|das|dec|div|hlt|idiv|imul|inc|int|ja|jae|jb|jbe|jc|jcxz|je|jg|jge|jl|jle|jmp|jna|jnae|jnb|jnbe|jnc|jne|jng|jnge|jnl|jnle|jno|jnp|jns|jnz|jo|jp|jpe|jpo|js|jz|lahf|lea|lodsb|lodsw|loop|loope|loopne|loopnz|loopz|mov|movsb|movsw|mul|neg|nop|not|or|pop|popf|push|pushf|rcl|rcr|ret|rol|ror|sahf|sal|sar|sbb|scasb|scasw|shl|shr|stc|std|sti|stosb|stosw|sub|test|xchg|xlat|xlatb|xor)\\b"
+    },
+    {
+      "name": "variable.language.register.asm8086",
+      "match": "(?i)\\b(ax|bx|cx|dx|al|ah|bl|bh|cl|ch|dl|dh|si|di|bp|sp|cs|ds|es|ss|ip)\\b"
+    },
+    {
+      "name": "variable.language.segment.asm8086",
+      "match": "(?i)@(data|code|stack)\\b"
+    },
+    {
+      "name": "constant.numeric.hex.asm8086",
+      "match": "\\b[0-9][0-9a-fA-F]*[hH]\\b"
+    },
+    {
+      "name": "constant.numeric.binary.asm8086",
+      "match": "\\b[01]+[bB]\\b"
+    },
+    {
+      "name": "constant.numeric.decimal.asm8086",
+      "match": "\\b[0-9]+[dD]?\\b"
+    },
+    {
+      "name": "entity.name.function.label.asm8086",
+      "match": "^\\s*[A-Za-z_@?$][A-Za-z0-9_@?$]*(?=:)"
+    }
+  ]
+}
