@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TASM2 IDE
+Comment=IDE e simulatore didattico Assembly 8086
+Exec=TASM2_IDE %f
+Icon=tasm2
+Categories=Development;Education;IDE;
+MimeType=text/x-asm;
+Terminal=false
