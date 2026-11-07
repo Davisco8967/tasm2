@@ -128,6 +128,14 @@ if(TASM2_GUI)
         string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," LOGO_BYTES "${LOGO_HEX}")
         file(WRITE ${LOGO_HEADER} "static const unsigned char logoPngData[] = {${LOGO_BYTES}};\n")
     endif()
+    # Window icon for Linux (Windows takes it from app.rc, macOS from the bundle).
+    set(ICON_HEADER ${CMAKE_CURRENT_BINARY_DIR}/generated/IconData.h)
+    set(ICON_PNG ${CMAKE_CURRENT_SOURCE_DIR}/resources/tasm2.png)
+    if(NOT EXISTS ${ICON_HEADER} OR ${ICON_PNG} IS_NEWER_THAN ${ICON_HEADER})
+        file(READ ${ICON_PNG} ICON_HEX HEX)
+        string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," ICON_BYTES "${ICON_HEX}")
+        file(WRITE ${ICON_HEADER} "static const unsigned char iconPngData[] = {${ICON_BYTES}};\n")
+    endif()
 
     set(IMGUI_SOURCES
         imgui/imgui.cpp

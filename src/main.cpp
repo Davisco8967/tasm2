@@ -25,6 +25,24 @@
 #include <ui/ErrorDialog.h>
 #include <ui/Shortcuts.h>
 
+#if defined(__linux__)
+#include <stb_image.h>
+#include "IconData.h"
+
+static void setWindowIcon(GLFWwindow *window)
+{
+    GLFWimage icon;
+    int channels = 0;
+    icon.pixels = stbi_load_from_memory(iconPngData, (int)sizeof(iconPngData), &icon.width, &icon.height, &channels, 4);
+    if (icon.pixels == nullptr)
+    {
+        return;
+    }
+    glfwSetWindowIcon(window, 1, &icon);
+    stbi_image_free(icon.pixels);
+}
+#endif
+
 static GLFWwindow *window = nullptr;
 static AppState state;
 static std::string iniPath;
@@ -153,6 +171,9 @@ int main(int argc, char **argv)
         return 1;
     }
     glfwSetWindowSizeLimits(window, (int)(960 * mainScale), (int)(600 * mainScale), GLFW_DONT_CARE, GLFW_DONT_CARE);
+#if defined(__linux__)
+    setWindowIcon(window);
+#endif
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);
 
