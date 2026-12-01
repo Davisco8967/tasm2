@@ -51,6 +51,9 @@ struct MachineState
 
     bool halted;
     int currentInstruction;
+    // Instructions executed since the start. Unlike the history size it
+    // stays right after the oldest states are dropped (HISTORY_LIMIT).
+    int stepCount;
 };
 
 #endif

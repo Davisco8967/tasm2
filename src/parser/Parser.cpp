@@ -746,7 +746,14 @@ static void applyConstants(std::vector<SourceLine> &lines)
 ParseResult Parser::parseSource(const std::string &source)
 {
     ParseResult result;
-    std::vector<std::string> rawLines = splitLines(source);
+    // Notepad and other Windows editors may start UTF-8 files with a byte
+    // order mark: without this, line 1 would be reported as invalid.
+    std::string text = source;
+    if (text.size() >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF)
+    {
+        text.erase(0, 3);
+    }
+    std::vector<std::string> rawLines = splitLines(text);
     std::vector<SourceLine> sourceLines;
     for (size_t index = 0; index < rawLines.size(); index = index + 1)
     {

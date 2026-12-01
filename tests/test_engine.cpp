@@ -358,6 +358,26 @@ namespace
         assert(state.si == 47);
     }
 
+    void test_utf8_bom_is_ignored()
+    {
+        MachineState state = runProgram("\xEF\xBB\xBF.data\r\nmsg DB 'ok$'\r\n.code\r\nmov ax, @data\r\nmov ds, ax\r\nmov dx, offset msg\r\nmov ah, 09h\r\nint 21h\r\nmov ah, 4Ch\r\nint 21h\r\n");
+        assert(state.outputBuffer == "ok");
+        assert(state.halted);
+    }
+
+    void test_step_count_survives_history_limit()
+    {
+        ExecutionContext ctx;
+        Executor::init(ctx, parseOk(".code\nciclo:\njmp ciclo\n"));
+        Executor::run(ctx, Executor::HISTORY_LIMIT + 500);
+        assert((int)ctx.history.size() == Executor::HISTORY_LIMIT);
+        assert(Executor::current(ctx).stepCount == Executor::HISTORY_LIMIT + 500);
+        Executor::stepBack(ctx);
+        assert(Executor::current(ctx).stepCount == Executor::HISTORY_LIMIT + 499);
+        Executor::reset(ctx);
+        assert(Executor::current(ctx).stepCount == 0);
+    }
+
     void test_history_step_back_after_call()
     {
         ExecutionContext ctx;
@@ -422,4 +442,6 @@ void runEngineTests()
     test_xlat();
     test_bcd_adjust();
     test_history_step_back_after_call();
+    test_utf8_bom_is_ignored();
+    test_step_count_survives_history_limit();
 }

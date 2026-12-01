@@ -183,6 +183,7 @@ namespace
         state.waitingForInput = false;
         state.echoInput = true;
         state.halted = false;
+        state.stepCount = 0;
         state.currentInstruction = firstExecutable(parseResult.codeLines, entryIndex);
         state.ip = (uint16_t)state.currentInstruction;
     }
@@ -1361,6 +1362,7 @@ bool Executor::step(ExecutionContext &ctx)
     }
     MachineState state = ctx.history.back();
     state.waitingForInput = false;
+    state.stepCount = state.stepCount + 1;
     if (state.currentInstruction >= (int)ctx.code.size())
     {
         state.halted = true;
