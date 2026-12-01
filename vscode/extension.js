@@ -5,17 +5,18 @@ function setting(name) {
   return vscode.workspace.getConfiguration('tasm2').get(name);
 }
 
-function quote(path) {
-  return '"' + path.replace(/"/g, '\\"') + '"';
-}
-
+// The program runs as the terminal's own process instead of being typed into
+// a shell: typing `"tasm2" "run" "file.asm"` fails in PowerShell, the default
+// terminal on Windows, and paths with spaces need no quoting this way.
 function runInTerminal(program, args, document) {
   document.save().then(() => {
-    const terminal = vscode.window.terminals.find(t => t.name === 'TASM2') || vscode.window.createTerminal('TASM2');
+    vscode.window.terminals.filter(t => t.name === 'TASM2').forEach(t => t.dispose());
+    const terminal = vscode.window.createTerminal({ name: 'TASM2', shellPath: program, shellArgs: args });
     terminal.show();
-    terminal.sendText([quote(program), ...args.map(quote)].join(' '));
   });
 }
+
+let missingWarningShown = false;
 
 function checkDocument(document, diagnostics) {
   if (document.languageId !== 'asm8086' || document.uri.scheme !== 'file') {
@@ -23,7 +24,10 @@ function checkDocument(document, diagnostics) {
   }
   execFile(setting('path'), ['check', document.fileName, '--json'], (error, stdout) => {
     if (error && error.code === 'ENOENT') {
-      vscode.window.showWarningMessage('TASM2: programma "tasm2" non trovato. Installa la CLI o imposta tasm2.path.');
+      if (!missingWarningShown) {
+        missingWarningShown = true;
+        vscode.window.showWarningMessage('TASM2: programma "tasm2" non trovato. Installa la CLI o imposta tasm2.path.');
+      }
       return;
     }
     let errors = [];
