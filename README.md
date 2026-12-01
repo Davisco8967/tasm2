@@ -149,7 +149,8 @@ Il doppio clic su `index.html` non basta: questa edizione si carica solo da un s
 4. Apri un file `.asm`:
    - gli errori compaiono sottolineati quando salvi;
    - passando il mouse su un'istruzione o un registro leggi la spiegazione;
-   - ▶ (Ctrl+F5) esegue il programma, 🐞 apre il debugger passo-passo.
+   - ▶ (Ctrl+F5) esegue il programma, 🐞 apre il debugger passo-passo;
+   - il comando **TASM2: Diagramma di flusso** apre il diagramma accanto al codice.
 5. Se compare *"programma tasm2 non trovato"*: **Impostazioni** → cerca `tasm2.path` e scrivi il percorso completo di `tasm2` (e `tasm2.tuiPath` per `tasm2-tui`).
 
 </details>
@@ -161,6 +162,7 @@ Il doppio clic su `index.html` non basta: questa edizione si carica solo da un s
 - I servizi `INT 21h` 01h, 02h, 06h, 07h, 08h, 09h, 0Ah e 4Ch.
 - Errori spiegati in italiano, come quelli di TASM, con un suggerimento su come correggerli (es. *"Dimensioni diverse: AX è a 16 bit, BL è a 8 bit"*).
 - Una guida integrata (F1): struttura del programma, registri, flag, modi di indirizzamento, servizi DOS, procedure e stack, errori comuni.
+- Il diagramma di flusso del programma (F6 nell'IDE, scheda *Diagramma* in TASM2 Web), con i simboli usati a scuola: ovale per inizio e fine, rettangolo per le operazioni, rombo per le decisioni, parallelogramma per input e output, rettangolo con doppi lati per le procedure. Si legge in pseudocodice o in Assembly, segue l'esecuzione passo passo e si esporta come immagine.
 - 10 programmi di esempio commentati, raggiungibili da *File > Apri un esempio* e dalla schermata iniziale.
 
 Non sono supportate le istruzioni `IN`, `OUT`, `LDS`, `LES`, `IRET`, `INTO`, `LOCK`, `WAIT` ed `ESC`.
@@ -172,6 +174,7 @@ tasm2 run programma.asm      # esegue; l'input da tastiera arriva da stdin
 tasm2 check programma.asm    # solo controllo errori (--json per gli editor)
 tasm2 trace programma.asm    # registri e flag dopo ogni istruzione (--format dec|bin)
 tasm2 doc LOOP               # spiega un'istruzione, un registro o una direttiva
+tasm2 flow programma.asm > diagramma.svg   # diagramma di flusso (--asm, --theme dark)
 tasm2-tui programma.asm      # debugger nel terminale
 ```
 

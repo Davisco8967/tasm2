@@ -1,4 +1,4 @@
-/* TASM2 website: feature tour, scroll-driven demo, download for this device. */
+/* TASM2 website: theme, feature tour, scroll-driven demo, download for this device. */
 (function () {
   'use strict';
 
@@ -17,6 +17,37 @@
 
   var nav = $('nav');
   function updateNav() { nav.classList.toggle('scrolled', window.scrollY > 8); }
+
+  /* ---------------- Theme ---------------- */
+
+  var root = document.documentElement;
+  var themeToggle = $('themeToggle');
+  var systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function currentTheme() {
+    var chosen = root.getAttribute('data-theme');
+    if (chosen === 'light' || chosen === 'dark') { return chosen; }
+    return systemDark.matches ? 'dark' : 'light';
+  }
+
+  function showTheme() {
+    var dark = currentTheme() === 'dark';
+    themeToggle.setAttribute('aria-pressed', String(dark));
+    themeToggle.setAttribute('aria-label', dark ? 'Tema chiaro' : 'Tema scuro');
+    themeToggle.title = dark ? 'Passa al tema chiaro' : 'Passa al tema scuro';
+    Array.prototype.forEach.call(document.querySelectorAll('meta[name="theme-color"]'), function (meta) {
+      meta.content = dark ? '#0B121C' : '#FFFFFF';
+    });
+  }
+
+  themeToggle.addEventListener('click', function () {
+    var next = currentTheme() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('tasm2-site-theme', next); } catch (e) {}
+    showTheme();
+  });
+  if (systemDark.addEventListener) { systemDark.addEventListener('change', showTheme); }
+  showTheme();
 
   /* ---------------- Feature tour ---------------- */
 
@@ -225,6 +256,7 @@
     if (os === 'web') {
       $('heroDownload').href = 'app/';
       $('heroDownloadIcon').remove();
+      $('dlMainIcon').remove();
       $('heroSecondary').href = '#scarica';
       $('heroSecondary').textContent = 'Versioni per computer';
     }
