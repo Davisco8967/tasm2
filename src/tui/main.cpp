@@ -61,8 +61,30 @@ namespace
         return std::string(width - text.size(), ' ') + text;
     }
 
+    int rightWidth(const DebuggerState &debugger);
+
+    // Cuts a UTF-8 line to at most maxGlyphs characters, so a long comment never
+    // makes the code panel wider than the space it has.
+    std::string clipText(const std::string &text, int maxGlyphs)
+    {
+        int glyphs = 0;
+        for (size_t index = 0; index < text.size(); index = index + 1)
+        {
+            if (((unsigned char)text[index] & 0xC0) != 0x80)
+            {
+                if (glyphs == maxGlyphs)
+                {
+                    return text.substr(0, index);
+                }
+                glyphs = glyphs + 1;
+            }
+        }
+        return text;
+    }
+
     ftxui::Element codePanel(const DebuggerState &debugger)
     {
+        int room = ftxui::Terminal::Size().dimx - rightWidth(debugger) - 3;
         const MachineState &machine = Executor::current(debugger.ctx);
         ftxui::Elements lines;
         for (size_t index = 0; index < debugger.ctx.code.size(); index = index + 1)
@@ -75,7 +97,7 @@ namespace
                 marker = "> ";
             }
             std::string text = marker + padLeft(std::to_string(segment.lineNumber), 4) + "  " + instructionText(segment);
-            ftxui::Element line = ftxui::text(text);
+            ftxui::Element line = ftxui::text(clipText(text, room));
             if (isCurrent)
             {
                 line = line | ftxui::inverted | ftxui::focus;
@@ -138,15 +160,19 @@ namespace
     ftxui::Element flagsPanel(const DebuggerState &debugger)
     {
         const MachineState &machine = Executor::current(debugger.ctx);
-        return ftxui::window(ftxui::text(" Flag "), ftxui::hbox({
-                                                         flagCell("CF", machine.carryFlag),
-                                                         flagCell("ZF", machine.zeroFlag),
-                                                         flagCell("SF", machine.signFlag),
-                                                         flagCell("OF", machine.overflowFlag),
-                                                         flagCell("PF", machine.parityFlag),
-                                                         flagCell("AF", machine.auxiliaryFlag),
-                                                         flagCell("DF", machine.directionFlag),
-                                                         flagCell("IF", machine.interruptFlag),
+        return ftxui::window(ftxui::text(" Flag "), ftxui::vbox({
+                                                         ftxui::hbox({
+                                                             flagCell("CF", machine.carryFlag),
+                                                             flagCell("ZF", machine.zeroFlag),
+                                                             flagCell("SF", machine.signFlag),
+                                                             flagCell("OF", machine.overflowFlag),
+                                                         }),
+                                                         ftxui::hbox({
+                                                             flagCell("PF", machine.parityFlag),
+                                                             flagCell("AF", machine.auxiliaryFlag),
+                                                             flagCell("DF", machine.directionFlag),
+                                                             flagCell("IF", machine.interruptFlag),
+                                                         }),
                                                      }));
     }
 
@@ -236,6 +262,27 @@ namespace
         return ftxui::window(ftxui::text(" Console "), ftxui::vbox(lines) | ftxui::yframe | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, 6));
     }
 
+    // The machine column gets the width its values need; the code panel takes
+    // the rest and clips long comments instead of squeezing the registers.
+    int rightWidth(const DebuggerState &debugger)
+    {
+        int width = 42;
+        if (debugger.encoding == ENC_BIN)
+        {
+            width = 72;
+        }
+        int available = ftxui::Terminal::Size().dimx - 32;
+        if (width > available)
+        {
+            width = available;
+        }
+        if (width < 20)
+        {
+            width = 20;
+        }
+        return width;
+    }
+
     ftxui::Element statusBar(const DebuggerState &debugger)
     {
         const MachineState &machine = Executor::current(debugger.ctx);
@@ -253,8 +300,8 @@ namespace
             status = "esecuzione automatica";
         }
         std::string keys = " [->] avanti  [<-] indietro  [spazio] play/pausa  [e] fino alla fine  [r] ricomincia  [f] formato  [q] esci ";
-        return ftxui::hbox({ftxui::text(keys) | ftxui::dim, ftxui::filler(),
-                            ftxui::text(" passo " + std::to_string(debugger.ctx.history.size() - 1) + " | " + status + " ") | ftxui::inverted});
+        return ftxui::hbox({ftxui::text(keys) | ftxui::dim | ftxui::flex_shrink, ftxui::filler(),
+                            ftxui::text(" passo " + std::to_string(machine.stepCount) + " | " + status + " ") | ftxui::inverted});
     }
 
     bool readFile(const std::string &path, std::string &content)
@@ -343,7 +390,8 @@ int main(int argc, char **argv)
         ftxui::Element right = ftxui::vbox({registersPanel(debugger), flagsPanel(debugger),
                                             ftxui::hbox({stackPanel(debugger), variablesPanel(debugger)}) | ftxui::flex});
         return ftxui::vbox({
-            ftxui::hbox({codePanel(debugger) | ftxui::size(ftxui::WIDTH, ftxui::GREATER_THAN, 40), right | ftxui::flex}) | ftxui::flex,
+            ftxui::hbox({codePanel(debugger) | ftxui::size(ftxui::WIDTH, ftxui::GREATER_THAN, 30),
+                         right | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, rightWidth(debugger))}) | ftxui::flex,
             consolePanel(debugger, inputBox),
             statusBar(debugger),
         }); });
