@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TASM2</title>
+<meta name="description" content="TASM2 è l'editor e simulatore didattico per l'Assembly 8086: scrivi il programma, leggi le spiegazioni in italiano e guardalo girare un'istruzione alla volta. Per Windows, macOS, Linux, browser e telefono.">
+<meta name="theme-color" content="#09111D">
+<meta property="og:title" content="TASM2 · Assembly 8086 un'istruzione alla volta">
+<meta property="og:description" content="Editor e simulatore didattico per l'Assembly 8086, fatto a scuola. Registri, flag, stack e memoria sotto gli occhi, anche all'indietro.">
+<meta property="og:image" content="app/icons/icon-512.png">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" sizes="32x32" href="app/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="app/icons/apple-touch-icon.png">
+<link rel="preload" href="app/fonts/archivo-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="app/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/landing.css">
+</head>
+<body>
+<a class="skip" href="#contenuto">Vai al contenuto</a>
+
+<header class="nav" id="nav">
+  <div class="nav-in">
+    <a class="wordmark" href="#top" aria-label="TASM2, inizio pagina"><span class="wm-tasm">TASM</span><span class="wm-2">2</span></a>
+    <nav class="nav-links" aria-label="Sezioni">
+      <a href="#chip">L'8086</a>
+      <a href="#esecuzione">Come funziona</a>
+      <a href="#edizioni">Edizioni</a>
+      <a href="#classe">In classe</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn ghost small hide-xs" href="app/">Apri nel browser</a>
+      <a class="btn primary small" href="#scarica">Scarica</a>
+    </div>
+  </div>
+</header>
+
+<main id="contenuto">
+
+  <!-- HERO ------------------------------------------------------------ -->
+  <section class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">Assembly 8086 · editor e simulatore per la scuola</p>
+        <h1>L'Assembly 8086, <span class="nowrap">un'istruzione</span> alla volta.</h1>
+        <p class="lead">Con TASM2 scrivi il programma, leggi le spiegazioni in italiano e lo guardi girare dentro il processore: registri, flag, stack e memoria cambiano sotto i tuoi occhi. Se qualcosa va storto, torni indietro di un passo.</p>
+        <div class="hero-actions">
+          <a class="btn primary" href="#scarica" id="heroDownload">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>
+            <span id="heroDownloadLabel">Scarica TASM2</span>
+          </a>
+          <a class="btn ghost" href="app/">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></svg>
+            <span>Prova subito nel browser</span>
+          </a>
+        </div>
+        <p class="hero-meta">Gratuito · Windows · macOS · Linux · browser · telefono</p>
+      </div>
+
+      <div class="hero-chip" aria-hidden="true">
+        <div class="chip" id="heroChip">
+          <div class="chip-notch"></div>
+          <div class="chip-pins left" data-side="left"></div>
+          <div class="chip-pins right" data-side="right"></div>
+          <div class="chip-lid">
+            <span class="lid-logo"><span>TASM</span><i>2</i></span>
+            <span class="lid-line">8086 · 16-BIT</span>
+            <span class="lid-small">1978 → 2026 · ROMA</span>
+          </div>
+        </div>
+        <p class="hand note-chip">29.000 transistor, 1978.<br>Il bisnonno del tuo PC.</p>
+        <svg class="hand-arrow arrow-chip" viewBox="0 0 120 70" aria-hidden="true"><path d="M4 8c30 4 62 14 88 42"/><path d="M80 50l13 2-3-13"/></svg>
+      </div>
+    </div>
+    <div class="wrap hero-strip">
+      <span><b>14</b> registri da 16 bit</span>
+      <span><b>89</b> istruzioni spiegate</span>
+      <span><b>10</b> esempi commentati</span>
+      <span><b>5</b> edizioni, un solo motore</span>
+    </div>
+  </section>
+
+  <!-- CHAPTER 1: inside the chip -------------------------------------- -->
+  <section class="scrolly chip-story" id="chip" data-scrolly="chip" aria-labelledby="chipTitle">
+    <div class="sticky">
+      <div class="wrap chip-layout">
+        <div class="chip-copy">
+          <p class="eyebrow">Capitolo 1 · Dentro il processore</p>
+          <h2 id="chipTitle">Prima di scrivere codice, guarda dentro.</h2>
+          <ol class="beats" id="chipBeats">
+            <li class="on">Questo è un <b>Intel 8086</b>. Uscì nel 1978: 16 bit, circa 29.000 transistor. Tutti i processori x86 di oggi discendono da lui.</li>
+            <li>Dentro ci sono due unità. La <b>Execution Unit</b> esegue le istruzioni, la <b>Bus Interface Unit</b> parla con la memoria.</li>
+            <li><b>AX, BX, CX, DX</b> sono i registri generali da 16 bit. Ognuno si divide in due metà da 8 bit: AH e AL, BH e BL…</li>
+            <li><b>IP</b> indica la prossima istruzione da eseguire. <b>CS, DS, SS, ES</b> dicono dove stanno codice, dati e stack.</li>
+            <li>I <b>flag</b> sono bit che ricordano com'è andata l'ultima operazione: risultato zero, negativo, con riporto…</li>
+            <li>TASM2 ti mostra tutto questo mentre il programma gira. Proviamo.</li>
+          </ol>
+          <div class="beat-dots" id="chipDots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="chip-stage" id="chipStage" data-focus="none">
+          <div class="stage-package" id="stagePackage" aria-hidden="true">
+            <div class="chip big">
+              <div class="chip-notch"></div>
+              <div class="chip-pins left" data-side="left" data-labels="1"></div>
+              <div class="chip-pins right" data-side="right" data-labels="1"></div>
+              <div class="chip-lid">
+                <span class="lid-logo"><span>TASM</span><i>2</i></span>
+                <span class="lid-line">8086 · 16-BIT</span>
+                <span class="lid-small">1978 → 2026 · ROMA</span>
+              </div>
+            </div>
+          </div>
+          <div class="die" id="die" role="img" aria-label="Schema interno dell'8086: Execution Unit con registri generali, ALU e flag; Bus Interface Unit con registri di segmento, IP e coda delle istruzioni.">
+            <div class="unit eu">
+              <span class="unit-name">Execution Unit</span>
+              <div class="blk gen" data-part="gen">
+                <div class="gr"><b>AX</b><span>AH</span><span>AL</span></div>
+                <div class="gr"><b>BX</b><span>BH</span><span>BL</span></div>
+                <div class="gr"><b>CX</b><span>CH</span><span>CL</span></div>
+                <div class="gr"><b>DX</b><span>DH</span><span>DL</span></div>
+              </div>
+              <div class="blk ptr" data-part="ptr"><span>SP</span><span>BP</span><span>SI</span><span>DI</span></div>
+              <div class="eu-bottom">
+                <div class="blk alu" data-part="alu"><span>ALU</span></div>
+                <div class="blk flags" data-part="flags">
+                  <span class="blk-label">FLAGS</span>
+                  <div class="fbits"><span>O</span><span>D</span><span>I</span><span>T</span><span>S</span><span>Z</span><span>A</span><span>P</span><span>C</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="unit biu">
+              <span class="unit-name">Bus Interface Unit</span>
+              <div class="blk segs" data-part="segs"><span>CS</span><span>DS</span><span>SS</span><span>ES</span></div>
+              <div class="blk ip" data-part="ip"><b>IP</b><span>prossima istruzione</span></div>
+              <div class="blk sum" data-part="sum"><span>Σ</span><span>indirizzo = segmento × 16 + offset</span></div>
+              <div class="blk queue" data-part="queue"><span class="blk-label">coda istruzioni</span><div class="q"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+              <div class="bus"><span>bus verso la memoria · 1 MB</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 2: the program runs while you scroll --------------------- -->
+  <section class="chapter-head wrap" id="come-funziona">
+    <p class="eyebrow">Capitolo 2 · Un passo alla volta</p>
+    <h2>Scorri e il programma gira.<br><span class="accent">Torna su e torna indietro.</span></h2>
+    <p class="sub">Qui sotto c'è un vero programma 8086. Ogni tacca di scroll esegue un'istruzione, come il tasto <b>Avanti</b> di TASM2. I valori li ha calcolati il motore di TASM2.</p>
+  </section>
+
+  <section class="scrolly run-story" id="esecuzione" data-scrolly="run" aria-label="Esecuzione passo passo del programma stelle.asm">
+    <div class="sticky">
+      <div class="wrap run-layout">
+        <div class="panel code-panel">
+          <header class="panel-head">
+            <span class="file"><i class="dot"></i>stelle.asm</span>
+            <span class="step-count" id="stepCount">passo 0 / 25</span>
+          </header>
+          <div class="code-window" id="codeWindow"><ol class="code" id="codeList"></ol></div>
+          <div class="narration" id="narration" aria-live="polite"></div>
+        </div>
+        <div class="panel machine-panel">
+          <header class="panel-head"><span>Registri</span><span class="ip-tag">IP <b id="ipValue">0000h</b></span></header>
+          <div class="regs" id="storyRegs"></div>
+          <div class="sub-head">Flag <span class="note-cf" id="noteCf">riporto! 260 non sta in 8 bit</span></div>
+          <div class="sflags" id="storyFlags"></div>
+          <div class="mem-row">
+            <div class="mem">
+              <div class="sub-head">Stack <span id="spValue">SP = 0100h</span></div>
+              <div class="stack-box" id="storyStack"></div>
+            </div>
+            <div class="mem">
+              <div class="sub-head">Console</div>
+              <div class="term" id="storyConsole"></div>
+            </div>
+          </div>
+        </div>
+        <div class="scrubber" id="scrubber" aria-label="Passi del programma"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 3: errors ------------------------------------------------ -->
+  <section class="scrolly errors-story" id="errori" data-scrolly="errors" aria-labelledby="errTitle">
+    <div class="sticky">
+      <div class="wrap err-layout">
+        <div class="err-copy">
+          <p class="eyebrow">Capitolo 3 · Errori che si capiscono</p>
+          <h2 id="errTitle">Basta messaggi in codice.</h2>
+          <p class="sub">Un assembler classico ti dice <i>che</i> c'è un errore. TASM2 ti dice <b>cosa</b> non va, <b>in quale riga</b> e <b>come</b> correggerlo, in italiano. Mentre scrivi, non dopo.</p>
+          <div class="err-more" id="errMore"></div>
+        </div>
+        <div class="err-stage" id="errStage">
+          <div class="dos" aria-label="Un assembler classico in DOS">
+            <pre><span class="dim">C:\ASM&gt;</span> tasm prova.asm
+Assembling file:   prova.asm
+<span class="hot">**Error** prova.asm(4) Operand types do not match</span>
+Error messages:    1
+Warning messages:  None
+
+<span class="dim">C:\ASM&gt;</span> <span class="cursor">_</span></pre>
+          </div>
+          <div class="modern" id="errModern" aria-label="Lo stesso errore in TASM2">
+            <header><span class="file"><i class="dot"></i>prova.asm</span><span class="badge-err">1 errore</span></header>
+            <div class="mline"><span class="ln">3</span><code><span class="t-label">inizio</span>:</code></div>
+            <div class="mline bad"><span class="ln">4</span><code>    <span class="t-op">mov</span> <span class="squig"><span class="t-reg">ax</span>, <span class="t-reg">bl</span></span></code></div>
+            <div class="mline"><span class="ln">5</span><code><span class="t-dir">END</span> inizio</code></div>
+            <div class="msg">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2"/></svg>
+              <p><b>Riga 4</b> · <span id="errMain">Dimensioni diverse: AX è a 16 bit, BL è a 8 bit. Gli operandi devono avere la stessa dimensione.</span></p>
+            </div>
+          </div>
+          <div class="wipe-line" id="wipeLine" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 4: the guide is always there ----------------------------- -->
+  <section class="guide-sec" id="guida" aria-labelledby="guideTitle">
+    <div class="wrap guide-layout">
+      <div>
+        <p class="eyebrow">Capitolo 4 · Il manuale è già lì</p>
+        <h2 id="guideTitle">Tocca una parola, leggi cosa fa.</h2>
+        <p class="sub">Metti il cursore su un'istruzione, un registro o una direttiva: TASM2 ti spiega sintassi, risultato, flag modificati e ti dà un esempio. Provalo qui: tocca le parole colorate.</p>
+        <div class="examples">
+          <p class="mini-title">E per cominciare, 10 esempi commentati</p>
+          <ol class="ex-list">
+            <li>Ciao mondo</li><li>Somma di due numeri</li><li>Conta da 0 a 9 con LOOP</li><li>Somma di un vettore</li><li>Procedura con parametri</li>
+            <li>Input del nome</li><li>Frase in maiuscolo</li><li>Stringhe con REP</li><li>Macro e costanti</li><li>Confronti con segno</li>
+          </ol>
+        </div>
+      </div>
+      <div class="guide-demo">
+        <div class="panel try-code">
+          <header class="panel-head"><span class="file"><i class="dot"></i>prova.asm</span><span class="hint-tap">tocca una parola</span></header>
+          <pre class="code-try" id="tryCode"></pre>
+        </div>
+        <div class="panel doc-card" id="docCard" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 5: editions ---------------------------------------------- -->
+  <section class="scrolly editions" id="edizioni" data-scrolly="editions" aria-labelledby="edTitle">
+    <div class="sticky">
+      <div class="wrap ed-head">
+        <p class="eyebrow">Capitolo 5 · Ovunque tu sia</p>
+        <h2 id="edTitle">Un motore, cinque edizioni.</h2>
+        <p class="sub">Tutte usano lo stesso motore: un programma si comporta allo stesso modo sul PC del laboratorio, sul portatile, nel browser e sul telefono.</p>
+      </div>
+      <div class="ed-viewport">
+        <div class="ed-track" id="edTrack">
+          <article class="ed-card">
+            <div class="ed-visual ide-mock" aria-hidden="true">
+              <div class="win-bar"><i></i><i></i><i></i><span>somma.asm · TASM2 IDE</span></div>
+              <div class="win-body">
+                <div class="w-code"><b></b><b class="hl"></b><b></b><b class="s"></b><b></b><b class="s"></b></div>
+                <div class="w-regs"><span>AX 2007</span><span>BX 0000</span><span>CX 0000</span><span>DX 0000</span><em>CF 0 · ZF 0</em></div>
+              </div>
+            </div>
+            <p class="ed-for">Windows · macOS · Linux</p>
+            <h3>TASM2 IDE</h3>
+            <p>Editor, simulatore grafico, guida ed esempi in un'unica finestra. Un solo file, niente da configurare. <b>La scelta giusta per quasi tutti.</b></p>
+          </article>
+          <article class="ed-card">
+            <div class="ed-visual phone-mock" aria-hidden="true">
+              <div class="ph"><div class="ph-code"><b></b><b class="hl"></b><b></b><b></b></div><div class="ph-keys"><i>,</i><i>[</i><i>]</i><i>ax</i><i>cx</i></div><div class="ph-tabs"><i></i><i class="r"></i><i></i></div></div>
+            </div>
+            <p class="ed-for">Browser · telefono · Chromebook</p>
+            <h3>TASM2 Web</h3>
+            <p>Si apre con un link e funziona anche offline. Sul telefono ha una barra con i tasti dell'assembly sopra la tastiera.</p>
+          </article>
+          <article class="ed-card">
+            <div class="ed-visual term-mock" aria-hidden="true">
+<pre><span class="pr">$</span> tasm2 trace somma.asm
+#3  riga 16  mov al, a     AX=2003h CF=0
+#4  riga 17  add al, b     AX=2007h CF=0
+#5  riga 18  add al, '0'   AX=2037h CF=0
+<span class="pr">$</span> tasm2 doc LOOP
+LOOP  (Cicli)
+Sintassi:  LOOP etichetta</pre>
+            </div>
+            <p class="ed-for">Terminale</p>
+            <h3>tasm2</h3>
+            <p><code>run</code> esegue, <code>check</code> trova gli errori, <code>trace</code> stampa registri e flag dopo ogni istruzione, <code>doc</code> spiega un'istruzione.</p>
+          </article>
+          <article class="ed-card">
+            <div class="ed-visual tui-mock" aria-hidden="true">
+<pre>┌ Codice ──────────────┐┌ Registri ──┐
+│  16  mov al, a       ││ AX  2003h  │
+│▶ 17  add al, b       ││ BX  0000h  │
+│  18  add al, '0'     ││ CF 0  ZF 0 │
+└──────────────────────┘└────────────┘
+ n avanti  b indietro  spazio play  q esci</pre>
+            </div>
+            <p class="ed-for">Terminale · anche via SSH</p>
+            <h3>tasm2-tui</h3>
+            <p>Il debugger passo-passo dentro il terminale: avanti, indietro, play e cambio formato dei valori con un tasto.</p>
+          </article>
+          <article class="ed-card">
+            <div class="ed-visual vsc-mock" aria-hidden="true">
+              <div class="vs-tab">prova.asm <span>▶ 🐞</span></div>
+              <pre><span class="t-op">mov</span> <span class="squig"><span class="t-reg">ax</span>, <span class="t-reg">bl</span></span>
+<span class="t-op">loop</span> ciclo</pre>
+              <div class="vs-hover"><b>LOOP etichetta</b><br>Decrementa CX e salta se CX ≠ 0.</div>
+            </div>
+            <p class="ed-for">Visual Studio Code</p>
+            <h3>Estensione VS Code</h3>
+            <p>Errori sottolineati quando salvi, spiegazioni al passaggio del mouse, esecuzione con Ctrl+F5 e debugger in un clic.</p>
+          </article>
+        </div>
+      </div>
+      <div class="wrap ed-progress" aria-hidden="true"><i id="edBar"></i></div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 6: classroom --------------------------------------------- -->
+  <section class="classroom" id="classe" aria-labelledby="classTitle">
+    <div class="wrap class-layout">
+      <div class="class-copy">
+        <p class="eyebrow">Capitolo 6 · In classe</p>
+        <h2 id="classTitle">Niente laboratorio? <span class="accent">Basta il telefono.</span></h2>
+        <p class="sub">TASM2 Web è pensato per le mani: si usa con un pollice, senza installare nulla.</p>
+        <ul class="feat">
+          <li><b>Tasti dell'assembly sopra la tastiera</b><span>Virgole, parentesi, registri e suggerimenti per completare le istruzioni: niente caccia ai simboli.</span></li>
+          <li><b>Un QR per tutta la classe</b><span>Il prof proietta il codice QR del programma, la classe lo inquadra e ce l'ha sul telefono.</span></li>
+          <li><b>Funziona anche senza Wi-Fi</b><span>Dopo la prima apertura resta disponibile offline e si installa come un'app.</span></li>
+          <li><b>Leggibile dalla LIM</b><span>Testo del codice ingrandibile fino a 28 px e tema chiaro o scuro.</span></li>
+          <li><b>Tocca una riga, esegui fino a lì</b><span>Per saltare il ciclo che hai già capito e fermarti dove serve.</span></li>
+        </ul>
+        <div class="hero-actions">
+          <a class="btn primary" href="app/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></svg><span>Apri TASM2 Web</span></a>
+        </div>
+      </div>
+      <div class="phone-live">
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <div class="phone-status" aria-hidden="true"><span>08:15</span><span class="phone-speaker"></span><i></i></div>
+            <iframe id="liveApp" title="TASM2 Web dal vivo" loading="lazy" data-src="app/"></iframe>
+            <div class="phone-poster" id="phonePoster">
+              <img src="app/icons/icon-192.png" alt="" width="64" height="64">
+              <span>TASM2 Web</span>
+            </div>
+          </div>
+        </div>
+        <p class="hand note-phone">è quella vera:<br>provala qui!</p>
+        <svg class="hand-arrow arrow-phone" viewBox="0 0 120 70" aria-hidden="true"><path d="M116 10C86 12 52 22 26 52"/><path d="M38 53l-13 1 3-13"/></svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- DOWNLOAD --------------------------------------------------------- -->
+  <section class="download" id="scarica" aria-labelledby="dlTitle">
+    <div class="wrap">
+      <p class="eyebrow">Scarica</p>
+      <h2 id="dlTitle">Prendi TASM2.</h2>
+      <p class="sub">Non sai cosa scegliere? Scarica l'IDE per il tuo sistema: è un solo file e non serve nient'altro.</p>
+
+      <div class="dl-main" id="dlMain">
+        <div class="dl-main-copy">
+          <p class="dl-detected" id="dlDetected">Consigliato per te</p>
+          <h3 id="dlMainTitle">TASM2 IDE</h3>
+          <p id="dlMainText">Editor, simulatore e guida in un'unica finestra.</p>
+        </div>
+        <a class="btn primary big" id="dlMainBtn" href="https://github.com/Davisco8967/tasm2/releases/latest">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>
+          <span id="dlMainLabel">Scarica</span>
+        </a>
+      </div>
+
+      <div class="dl-grid">
+        <article class="dl-card" data-os="windows">
+          <h3>Windows <small>10 e 11</small></h3>
+          <a class="dl-link main" href="https://github.com/Davisco8967/tasm2/releases/latest/download/TASM2-IDE-windows-x64.zip"><span>TASM2 IDE</span><code>.zip</code></a>
+          <a class="dl-link" href="https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-cli-windows-x64.zip"><span>Programmi da terminale</span><code>.zip</code></a>
+        </article>
+        <article class="dl-card" data-os="mac">
+          <h3>macOS <small>Intel e Apple Silicon</small></h3>
+          <a class="dl-link main" href="https://github.com/Davisco8967/tasm2/releases/latest/download/TASM2-IDE-macos-universal.zip"><span>TASM2 IDE</span><code>.zip</code></a>
+          <a class="dl-link" href="https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-cli-macos-universal.tar.gz"><span>Programmi da terminale</span><code>.tar.gz</code></a>
+        </article>
+        <article class="dl-card" data-os="linux">
+          <h3>Linux <small>64 bit</small></h3>
+          <a class="dl-link main" href="https://github.com/Davisco8967/tasm2/releases/latest/download/TASM2-IDE-linux-x86_64.AppImage"><span>TASM2 IDE</span><code>.AppImage</code></a>
+          <a class="dl-link" href="https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-cli-linux-x86_64.tar.gz"><span>Programmi da terminale</span><code>.tar.gz</code></a>
+        </article>
+        <article class="dl-card" data-os="web">
+          <h3>Browser e telefono <small>qualsiasi sistema</small></h3>
+          <a class="dl-link main" href="app/"><span>Apri TASM2 Web</span><code>online</code></a>
+          <a class="dl-link" href="https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-web.zip"><span>TASM2 Web da usare offline</span><code>.zip</code></a>
+        </article>
+        <article class="dl-card" data-os="vscode">
+          <h3>VS Code <small>richiede i programmi da terminale</small></h3>
+          <a class="dl-link main" href="https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-asm8086.vsix"><span>Estensione TASM2</span><code>.vsix</code></a>
+          <a class="dl-link" href="https://github.com/Davisco8967/tasm2/releases"><span>Tutte le versioni</span><code>Releases</code></a>
+        </article>
+      </div>
+
+      <h3 class="install-title">Installazione passo passo</h3>
+      <div class="install">
+        <details data-os="windows">
+          <summary>TASM2 IDE su Windows</summary>
+          <ol>
+            <li>Scarica <code>TASM2-IDE-windows-x64.zip</code>.</li>
+            <li>Tasto destro sul file → <b>Estrai tutto</b>.</li>
+            <li>Apri la cartella estratta e fai doppio clic su <code>TASM2_IDE.exe</code>.</li>
+            <li>Se compare <i>"Windows ha protetto il PC"</i>: <b>Ulteriori informazioni</b> → <b>Esegui comunque</b>. Succede perché il programma non è firmato.</li>
+          </ol>
+        </details>
+        <details data-os="mac">
+          <summary>TASM2 IDE su macOS</summary>
+          <ol>
+            <li>Scarica <code>TASM2-IDE-macos-universal.zip</code> e aprilo: compare <code>TASM2 IDE.app</code>.</li>
+            <li>Trascina <code>TASM2 IDE.app</code> nella cartella <b>Applicazioni</b>.</li>
+            <li>La prima volta: tasto destro sull'app → <b>Apri</b> → <b>Apri</b>.</li>
+            <li>Se macOS la blocca ancora: <b>Impostazioni di Sistema</b> → <b>Privacy e sicurezza</b> → <b>Apri comunque</b>.</li>
+          </ol>
+        </details>
+        <details data-os="linux">
+          <summary>TASM2 IDE su Linux</summary>
+          <ol>
+            <li>Scarica <code>TASM2-IDE-linux-x86_64.AppImage</code>.</li>
+            <li>Rendilo eseguibile: tasto destro → Proprietà → <i>Consenti esecuzione</i>, oppure <code>chmod +x TASM2-IDE-linux-x86_64.AppImage</code>.</li>
+            <li>Doppio clic sul file.</li>
+            <li>Se non parte su Ubuntu 22.04 o successivi: <code>sudo apt install libfuse2</code>.</li>
+          </ol>
+        </details>
+        <details data-os="web">
+          <summary>TASM2 Web senza connessione</summary>
+          <ol>
+            <li>Il modo più semplice: apri <a href="app/">TASM2 Web</a> una volta con internet. Dal menu del browser scegli <b>Installa app</b> o <b>Aggiungi a schermata Home</b>: poi funziona anche offline.</li>
+            <li>In alternativa scarica <code>tasm2-web.zip</code>, estrailo e apri <code>index.html</code> con un doppio clic.</li>
+          </ol>
+        </details>
+        <details data-os="cli">
+          <summary>Programmi da terminale (<code>tasm2</code> e <code>tasm2-tui</code>)</summary>
+          <ol>
+            <li><b>Windows</b>: estrai <code>tasm2-cli-windows-x64.zip</code> in <code>C:\tasm2</code>, poi aggiungi la cartella alla variabile <b>Path</b> (Menu Start → "variabili d'ambiente").</li>
+            <li><b>macOS e Linux</b>: <code>tar -xzf tasm2-cli-*.tar.gz</code> e poi <code>sudo mv tasm2 tasm2-tui /usr/local/bin/</code>.</li>
+            <li>Solo su macOS: <code>sudo xattr -d com.apple.quarantine /usr/local/bin/tasm2 /usr/local/bin/tasm2-tui</code>.</li>
+            <li>Prova con <code>tasm2 doc MOV</code>.</li>
+          </ol>
+        </details>
+        <details data-os="vscode">
+          <summary>Estensione VS Code</summary>
+          <ol>
+            <li>Installa prima i programmi da terminale: l'estensione li usa per controllare ed eseguire il codice.</li>
+            <li>In VS Code: pannello <b>Estensioni</b> → menu <b>⋯</b> → <b>Installa da VSIX...</b> → scegli <code>tasm2-asm8086.vsix</code>.</li>
+            <li>Se compare <i>"programma tasm2 non trovato"</i>, imposta <code>tasm2.path</code> nelle impostazioni.</li>
+          </ol>
+        </details>
+      </div>
+      <p class="note-unsigned">I programmi non sono firmati digitalmente: per questo Windows e macOS chiedono una conferma la prima volta.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap foot-grid">
+    <div>
+      <a class="wordmark" href="#top"><span class="wm-tasm">TASM</span><span class="wm-2">2</span></a>
+      <p class="made">Fatto a scuola da <b>Earl Denver Balitaan Manalili</b> e <b>Davide Scozzi</b>, 3ª Binfv 2025/2026, IIS Pacinotti-Archimede di Roma.</p>
+    </div>
+    <nav class="foot-links" aria-label="Link">
+      <a href="app/">TASM2 Web</a>
+      <a href="#scarica">Download</a>
+      <a href="https://github.com/Davisco8967/tasm2">Codice sorgente</a>
+      <a href="https://github.com/Davisco8967/tasm2/releases">Versioni</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/js/story-data.js"></script>
+<script src="app/js/highlight.js"></script>
+<script src="assets/js/landing.js"></script>
+</body>
+</html>
