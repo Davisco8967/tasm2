@@ -13,6 +13,7 @@ option(TASM2_GUI "Build the TASM2 IDE (desktop or web)" ON)
 option(TASM2_CLI "Build the tasm2 command line tool" ON)
 option(TASM2_TUI "Build the tasm2-tui terminal debugger" ON)
 option(TASM2_TESTS "Build the logic tests" ON)
+option(TASM2_WEB_ENGINE "Build the JavaScript engine used by the mobile web app (Emscripten only)" ON)
 
 if(EMSCRIPTEN)
     set(TASM2_CLI OFF)
@@ -103,6 +104,20 @@ if(TASM2_CLI)
                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_example.cmake)
         endforeach()
     endif()
+endif()
+
+# Engine for the mobile web app in site/app: one self-contained JavaScript file
+# (WebAssembly embedded) that also works when index.html is opened without a server.
+if(EMSCRIPTEN AND TASM2_WEB_ENGINE)
+    add_executable(tasm2_engine src/web/EngineApi.cpp)
+    target_link_libraries(tasm2_engine tasm2_core)
+    target_include_directories(tasm2_engine PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+    set_target_properties(tasm2_engine PROPERTIES OUTPUT_NAME tasm2-engine SUFFIX ".js")
+    target_link_options(tasm2_engine PRIVATE
+        -sMODULARIZE=1 -sEXPORT_NAME=createTasm2Engine -sSINGLE_FILE=1
+        -sALLOW_MEMORY_GROWTH=1 -sENVIRONMENT=web,worker,node
+        -sEXPORTED_FUNCTIONS=_malloc,_free
+        -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToUTF8,lengthBytesUTF8)
 endif()
 
 if(TASM2_TUI)
