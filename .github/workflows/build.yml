@@ -86,15 +86,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: mymindstorm/setup-emsdk@v14
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - name: Build
         run: |
           emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release
           cmake --build build-web -j4
+      - name: Test the web engine against the examples
+        run: |
+          mkdir -p site/app/engine
+          cp build-web/tasm2-engine.js site/app/engine/
+          node site/tools/test-engine.js
       - name: Package
         run: |
-          mkdir -p dist web-dist
-          cp build-web/index.html build-web/index.js build-web/index.wasm web-dist/
-          cd web-dist && zip -r ../dist/tasm2-web.zip .
+          mkdir -p dist ide-web
+          (cd site/app && zip -r ../../dist/tasm2-web.zip .)
+          cp build-web/index.html build-web/index.js build-web/index.wasm ide-web/
+          (cd ide-web && zip -r ../dist/tasm2-web-ide.zip .)
       - uses: actions/upload-artifact@v4
         with:
           name: web

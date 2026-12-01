@@ -10,6 +10,10 @@ Scrivi il programma, leggi le spiegazioni mentre digiti ed eseguilo un'istruzion
 
 Progetto di Earl Denver Balitaan Manalili e Davide Scozzi, 3ª Binfv 2025/2026, IIS Pacinotti-Archimede di Roma.
 
+<p align="center">
+<a href="https://davisco8967.github.io/tasm2/"><b>🌐 Sito di TASM2</b></a> · <a href="https://davisco8967.github.io/tasm2/app/"><b>▶ Prova TASM2 Web</b></a> (anche dal telefono)
+</p>
+
 ## Scarica
 
 **Non sai cosa scegliere? Scarica l'IDE per il tuo sistema.** È un solo file e non serve nient'altro.
@@ -24,7 +28,8 @@ Altre edizioni, uguali per tutti i sistemi:
 
 | Edizione | Download |
 |---|---|
-| 🌐 **TASM2 Web**, nel browser (va anche su Chromebook) | [tasm2-web.zip](https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-web.zip) |
+| 🌐 **TASM2 Web**, nel browser e sul telefono ([aprila online](https://davisco8967.github.io/tasm2/app/)) | [tasm2-web.zip](https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-web.zip) |
+| 🖥️ **IDE nel browser**, la stessa finestra dell'IDE per computer | [tasm2-web-ide.zip](https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-web-ide.zip) |
 | 🧩 **Estensione VS Code** | [tasm2-asm8086.vsix](https://github.com/Davisco8967/tasm2/releases/latest/download/tasm2-asm8086.vsix) |
 
 Le versioni precedenti sono nella pagina [Releases](https://github.com/Davisco8967/tasm2/releases).
@@ -32,7 +37,8 @@ Le versioni precedenti sono nella pagina [Releases](https://github.com/Davisco89
 ### Quale scegliere?
 
 - **TASM2 IDE**: editor, simulatore grafico, guida ed esempi in un'unica finestra. È la scelta giusta per quasi tutti.
-- **TASM2 Web**: lo stesso IDE, ma dentro il browser. Utile dove non puoi installare programmi.
+- **TASM2 Web**: si apre con un link, anche sul telefono, e funziona offline. Pensata per la classe: tasti dell'assembly sopra la tastiera, programmi condivisi con un codice QR, testo grande per la LIM. Utile ovunque non puoi installare programmi.
+- **IDE nel browser**: la finestra dell'IDE per computer dentro il browser, per chi la preferisce su Chromebook.
 - **Programmi da terminale**: `tasm2` esegue e controlla i programmi; `tasm2-tui` è un debugger passo-passo nel terminale (funziona anche via SSH).
 - **Estensione VS Code**: per chi scrive già codice in Visual Studio Code. Ha bisogno dei programmi da terminale.
 
@@ -83,14 +89,28 @@ I dialoghi Apri/Salva usano `zenity` o `kdialog`, già presenti nella maggior pa
 <details>
 <summary><b>🌐 TASM2 Web</b></summary>
 
+Non serve installarla: apri **https://davisco8967.github.io/tasm2/app/**. Dal menu del browser scegli *Installa app* o *Aggiungi a schermata Home* per averla come un'app che funziona anche senza connessione.
+
+Per usarla senza internet fin da subito:
+
 1. Scarica `tasm2-web.zip` ed estrailo in una cartella.
+2. Fai doppio clic su `index.html`.
+
+I programmi restano salvati nel browser; per tenerli al sicuro usa *Scarica .asm*.
+
+</details>
+
+<details>
+<summary><b>🖥️ IDE nel browser</b></summary>
+
+1. Scarica `tasm2-web-ide.zip` ed estrailo in una cartella.
 2. Apri un terminale in quella cartella e avvia un piccolo server:
    ```sh
    python3 -m http.server
    ```
 3. Nel browser apri **http://localhost:8000**.
 
-Il doppio clic su `index.html` non basta: il browser carica il simulatore solo da un server.
+Il doppio clic su `index.html` non basta: questa edizione si carica solo da un server.
 
 </details>
 
@@ -170,10 +190,13 @@ ctest --test-dir build          # test del motore + esecuzione degli esempi
 ```
 
 - **Linux**: installa prima `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
-- **Web**: `emcmake cmake -S . -B build-web && cmake --build build-web`, poi servi la cartella con `python3 -m http.server`.
+- **Web**: `emcmake cmake -S . -B build-web && cmake --build build-web` produce l'IDE nel browser (`index.html`) e il motore di TASM2 Web (`tasm2-engine.js`).
+- **Sito e TASM2 Web** (cartella `site/`): copia il motore in `site/app/engine/`, poi `node site/tools/test-engine.js` controlla che dia gli stessi risultati della CLI sugli esempi. Per vederlo: `cd site && python3 -m http.server`. Il motore parla con l'interfaccia attraverso `src/web/EngineApi.cpp`.
 - **Estensione VS Code**: `cd vscode && npx @vscode/vsce package`.
 - Opzioni CMake: `TASM2_GUI`, `TASM2_CLI`, `TASM2_TUI`, `TASM2_TESTS` (tutte `ON` di default).
 
 Il motore (parser ed esecutore) è in `src/parser` e `src/executor`: una correzione lì vale per tutte le edizioni.
 
 **Pubblicare una nuova versione**: ogni push su `master` compila e testa il progetto su Linux e Windows. Un tag `v*` (es. `git tag v1.2.0 && git push origin v1.2.0`) compila tutte le edizioni, macOS compreso, e pubblica una Release con i file da scaricare.
+
+**Il sito**: il workflow *Sito* pubblica `site/` su GitHub Pages a ogni push su `master` che tocca il sito o il motore. Va attivato una volta sola: *Settings → Pages → Source: GitHub Actions*.

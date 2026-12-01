@@ -10,7 +10,8 @@
 
 | Altre edizioni | Download |
 |---|---|
-| 🌐 **TASM2 Web**, nel browser (va anche su Chromebook) | [tasm2-web.zip](https://github.com/Davisco8967/tasm2/releases/download/@TAG@/tasm2-web.zip) |
+| 🌐 **TASM2 Web**, nel browser e sul telefono: [aprila online](https://davisco8967.github.io/tasm2/app/) oppure scaricala ed apri `index.html` | [tasm2-web.zip](https://github.com/Davisco8967/tasm2/releases/download/@TAG@/tasm2-web.zip) |
+| 🖥️ **IDE nel browser**, la stessa finestra dell'IDE per computer (serve un piccolo server) | [tasm2-web-ide.zip](https://github.com/Davisco8967/tasm2/releases/download/@TAG@/tasm2-web-ide.zip) |
 | 🧩 **Estensione VS Code** (richiede i programmi da terminale) | [tasm2-asm8086.vsix](https://github.com/Davisco8967/tasm2/releases/download/@TAG@/tasm2-asm8086.vsix) |
 
 📖 **Istruzioni di installazione passo passo** per ogni sistema: [README → Installazione](https://github.com/Davisco8967/tasm2#installazione-passo-passo).
