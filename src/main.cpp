@@ -21,6 +21,7 @@
 #include <ui/IdeScreen.h>
 #include <ui/ExecutorScreen.h>
 #include <ui/HelpScreen.h>
+#include <ui/FlowWindow.h>
 #include <ui/SaveDialog.h>
 #include <ui/ErrorDialog.h>
 #include <ui/Shortcuts.h>
@@ -108,6 +109,7 @@ static void renderFrame()
         ExecutorScreen::render(state);
     }
 
+    FlowWindow::render(state);
     HelpScreen::render(state);
     HelpScreen::renderCredits(state);
 

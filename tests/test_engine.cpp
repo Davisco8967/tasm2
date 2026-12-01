@@ -7,6 +7,7 @@
 #include "executor/Registers.h"
 #include "executor/Memory.h"
 #include "app/Examples.h"
+#include "flow/Flowchart.h"
 
 namespace
 {
@@ -378,6 +379,117 @@ namespace
         assert(Executor::current(ctx).stepCount == 0);
     }
 
+    Flowchart::Diagram flow(const std::string &source, bool pseudocode)
+    {
+        Flowchart::Options options;
+        options.pseudocode = pseudocode;
+        return Flowchart::build(parseOk(source), options);
+    }
+
+    bool hasText(const Flowchart::Chart &chart, const std::string &text)
+    {
+        for (size_t index = 0; index < chart.nodes.size(); index = index + 1)
+        {
+            const Flowchart::Node &node = chart.nodes[index];
+            for (size_t line = 0; line < node.pseudo.size(); line = line + 1)
+            {
+                if (node.pseudo[line] == text)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    void test_flowchart_loop_and_io()
+    {
+        Flowchart::Diagram diagram = flow(".code\ninizio:\nmov cx, 10\nmov dl, '0'\nciclo:\nmov ah, 02h\nint 21h\ninc dl\nloop ciclo\nmov ah, 4Ch\nint 21h\nend inizio\n", true);
+        assert(diagram.charts.size() == 1);
+        const Flowchart::Chart &chart = diagram.charts[0];
+        Flowchart::Shape expected[] = {Flowchart::SHAPE_TERMINAL, Flowchart::SHAPE_PROCESS, Flowchart::SHAPE_IO, Flowchart::SHAPE_PROCESS,
+                                       Flowchart::SHAPE_DECISION, Flowchart::SHAPE_TERMINAL};
+        assert(chart.nodes.size() == 6);
+        for (int index = 0; index < 6; index = index + 1)
+        {
+            assert(chart.nodes[index].shape == expected[index]);
+        }
+        assert(hasText(chart, "CX \xE2\x86\x90 10"));
+        assert(hasText(chart, "CX \xE2\x89\xA0 0 ?"));
+        assert(hasText(chart, "Scrivi il carattere in DL"));
+        assert(hasText(chart, "Fine"));
+        // the "sì" branch of the loop goes back up to the I/O block
+        bool loopBack = false;
+        for (size_t index = 0; index < chart.edges.size(); index = index + 1)
+        {
+            if (chart.edges[index].from == 4 && chart.edges[index].to == 2 && chart.edges[index].label == "s\xC3\xAC")
+            {
+                loopBack = true;
+                assert(chart.edges[index].points.size() == 5);
+            }
+        }
+        assert(loopBack);
+        std::string svg = Flowchart::toSvg(diagram, Flowchart::Options(), true, "light");
+        assert(svg.find("<svg") == 0 && svg.find("fc-decision") != std::string::npos);
+    }
+
+    void test_flowchart_compare_procedure_and_message()
+    {
+        Flowchart::Diagram diagram = flow(".data\nmsg DB 'Ciao$'\n.code\nScrivi PROC\nmov dx, offset msg\nmov ah, 09h\nint 21h\nret\nScrivi ENDP\n"
+                                          "inizio:\nmov ax, 5\ncmp ax, 3\njg grande\ncall Scrivi\ngrande:\nmov ah, 4Ch\nint 21h\nend inizio\n", true);
+        assert(diagram.charts.size() == 2);
+        assert(diagram.charts[0].title == "Programma principale");
+        assert(diagram.charts[1].title == "Procedura Scrivi");
+        assert(hasText(diagram.charts[0], "AX > 3 ?"));
+        assert(hasText(diagram.charts[0], "(con segno)"));
+        assert(hasText(diagram.charts[0], "Scrivi"));
+        assert(hasText(diagram.charts[1], "Scrivi \xC2\xAB" "Ciao" "\xC2\xBB"));
+        assert(hasText(diagram.charts[1], "Ritorno"));
+        // the CMP is part of the decision, not a separate block
+        assert(hasText(diagram.charts[0], "Confronta AX con 3") == false);
+    }
+
+    void test_flowchart_assembly_mode_and_errors()
+    {
+        Flowchart::Diagram diagram = flow(".code\ninizio:\nxor ax, ax\nmov ah, 4Ch\nint 21h\nend inizio\n", false);
+        const Flowchart::Chart &chart = diagram.charts[0];
+        assert(chart.nodes.size() == 3);
+        assert(chart.nodes[1].code.size() == 1 && chart.nodes[1].code[0] == "xor ax, ax");
+        assert(chart.nodes[1].pseudo[0] == "AX \xE2\x86\x90 0");
+        assert(chart.nodes[2].code.size() == 1 && chart.nodes[2].code[0] == "Fine");
+        assert(chart.nodes[2].instructions.size() == 2);
+        ParseResult broken = Parser::parseSource(".code\nmov ax, bl\n");
+        assert(Flowchart::build(broken, Flowchart::Options()).charts.empty());
+    }
+
+    void test_flowchart_endless_jump_and_missing_exit()
+    {
+        Flowchart::Diagram endless = flow(".code\ninizio:\nmov ax, 1\nfine:\njmp fine\nend inizio\n", true);
+        assert(hasText(endless.charts[0], "Ripete all'infinito"));
+        Flowchart::Diagram open = flow(".code\ninizio:\nmov ax, 1\nend inizio\n", true);
+        assert(hasText(open.charts[0], "Fine del codice (manca 4Ch)"));
+    }
+
+    void test_flowchart_every_example()
+    {
+        for (int index = 0; index < Examples::count(); index = index + 1)
+        {
+            Flowchart::Diagram diagram = Flowchart::build(parseOk(Examples::source(index)), Flowchart::Options());
+            assert(diagram.charts.empty() == false);
+            assert(diagram.width > 0 && diagram.height > 0);
+            for (size_t chart = 0; chart < diagram.charts.size(); chart = chart + 1)
+            {
+                const Flowchart::Chart &current = diagram.charts[chart];
+                assert(current.nodes.front().shape == Flowchart::SHAPE_TERMINAL);
+                for (size_t edge = 0; edge < current.edges.size(); edge = edge + 1)
+                {
+                    assert(current.edges[edge].to >= 0 && current.edges[edge].to < (int)current.nodes.size());
+                    assert(current.edges[edge].points.size() >= 2);
+                }
+            }
+        }
+    }
+
     void test_history_step_back_after_call()
     {
         ExecutionContext ctx;
@@ -444,4 +556,9 @@ void runEngineTests()
     test_history_step_back_after_call();
     test_utf8_bom_is_ignored();
     test_step_count_survives_history_limit();
+    test_flowchart_loop_and_io();
+    test_flowchart_compare_procedure_and_message();
+    test_flowchart_assembly_mode_and_errors();
+    test_flowchart_endless_jump_and_missing_exit();
+    test_flowchart_every_example();
 }

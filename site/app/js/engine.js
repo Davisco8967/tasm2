@@ -36,6 +36,14 @@
       },
       input: function (text) { return json('tasm2_input', text); },
       doc: function (word) { return json('tasm2_doc', word); },
+      flow: function (source, flags) {
+        var size = module.lengthBytesUTF8(source) + 1;
+        var pointer = module._malloc(size);
+        module.stringToUTF8(source, pointer, size);
+        var result = module.UTF8ToString(module._tasm2_flow(pointer, flags || 0));
+        module._free(pointer);
+        return JSON.parse(result);
+      },
       opcodes: function () { return json('tasm2_opcodes'); },
       mnemonics: function () { return json('tasm2_mnemonics'); },
       examples: function () { return json('tasm2_examples'); }

@@ -36,6 +36,7 @@ add_library(tasm2_core STATIC
     src/executor/Executor.cpp
     src/docs/Documentation.cpp
     src/intellisense/Intellisense.cpp
+    src/flow/Flowchart.cpp
     src/ui/ValueFormat.cpp
     src/ui/DataView.cpp
 )

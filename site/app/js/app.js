@@ -25,7 +25,7 @@
   var store = {
     programs: [],
     currentId: null,
-    settings: { format: 'hex', theme: 'auto', fontSize: 0, speed: 4, wrap: 'auto' }
+    settings: { format: 'hex', theme: 'auto', fontSize: 0, speed: 4, wrap: 'auto', flowMode: 'pseudo' }
   };
 
   var errors = [];
@@ -115,6 +115,7 @@
   var lastLineCount = -1;
 
   function setSource(text) {
+    flow.dirty = true;
     source.value = text;
     source.setSelectionRange(0, 0);
     editorScroll.scrollTop = 0;
@@ -272,6 +273,7 @@
       markEditorLines();
     }
     scheduleCheck();
+    scheduleFlow();
     updateKeybar();
     requestAnimationFrame(ensureCaretVisible);
   }
@@ -574,6 +576,8 @@
     $('staleNote').hidden = true;
     setMode('edit');
     markEditorLines();
+    renderControls();
+    highlightFlow(false);
   }
 
   function setMode(mode) {
@@ -697,6 +701,7 @@
     renderStack(state);
     renderVars(state);
     renderControls();
+    if (flowVisible()) { highlightFlow(true); }
   }
 
   function renderStatus(state) {
@@ -995,6 +1000,9 @@
     $('ctlPlay').disabled = !forward && !run.playing;
     $('ctlBack').disabled = !(ready && state.canBack);
     $('ctlReset').disabled = !(ready && state.canBack);
+    $('flowRun').hidden = !ready;
+    $('flowStep').disabled = !forward;
+    $('flowBack').disabled = !(ready && state.canBack);
     var play = $('ctlPlay');
     play.classList.toggle('playing', run.playing);
     play.innerHTML = '<svg class="ic"><use href="#' + (run.playing ? 'i-pause' : 'i-play') + '"/></svg><span>' + (run.playing ? 'Pausa' : 'Play') + '</span>';
@@ -1014,6 +1022,156 @@
     });
   }
 
+  /* ---------------- Flowchart ---------------- */
+
+  var flow = { dirty: true, zoom: 0, width: 0, height: 0, timer: null, ok: false };
+
+  function flowVisible() {
+    return $('paneFlow').offsetParent !== null;
+  }
+
+  function scheduleFlow() {
+    flow.dirty = true;
+    clearTimeout(flow.timer);
+    if (flowVisible()) { flow.timer = setTimeout(renderFlow, 300); }
+  }
+
+  function renderFlow() {
+    if (!engine) { return; }
+    flow.dirty = false;
+    var view = $('flowView');
+    var result = engine.flow(source.value, store.settings.flowMode === 'asm' ? 1 : 0);
+    flow.ok = result.ok;
+    if (!result.ok) {
+      view.innerHTML = result.errors && result.errors.length
+        ? '<div class="flow-empty"><b>Il diagramma è in pausa</b>Correggi gli errori nel codice e il diagramma si aggiorna da solo.</div>'
+        : '<div class="flow-empty"><b>Nessuna istruzione</b>Scrivi il programma nella scheda Codice.</div>';
+      return;
+    }
+    var scrollTop = view.scrollTop;
+    var scrollLeft = view.scrollLeft;
+    view.innerHTML = result.svg;
+    flow.width = result.width;
+    flow.height = result.height;
+    applyFlowZoom();
+    view.scrollTop = scrollTop;
+    view.scrollLeft = scrollLeft;
+    highlightFlow(true);
+  }
+
+  function fitZoom() {
+    var view = $('flowView');
+    var available = view.clientWidth - 24;
+    return flow.width ? Math.max(0.35, Math.min(1.2, available / flow.width)) : 1;
+  }
+
+  function applyFlowZoom() {
+    var svg = $('flowView').querySelector('svg');
+    if (!svg) { return; }
+    var zoom = flow.zoom || fitZoom();
+    svg.style.width = Math.round(flow.width * zoom) + 'px';
+    svg.style.height = Math.round(flow.height * zoom) + 'px';
+  }
+
+  function highlightFlow(scroll) {
+    var view = $('flowView');
+    var nodes = view.querySelectorAll('.fc-node');
+    var active = null;
+    var current = run.active && !run.stale && run.state && !run.state.halted ? String(run.state.instruction) : null;
+    Array.prototype.forEach.call(nodes, function (node) {
+      var on = current !== null && (',' + node.getAttribute('data-ins') + ',').indexOf(',' + current + ',') !== -1;
+      node.classList.toggle('fc-active', on);
+      if (on) { active = node; }
+    });
+    if (active && scroll && flowVisible()) {
+      var box = active.getBoundingClientRect();
+      var frame = view.getBoundingClientRect();
+      if (box.top < frame.top + 20 || box.bottom > frame.bottom - 20) {
+        view.scrollTop += box.top - frame.top - frame.height / 2 + box.height / 2;
+      }
+    }
+  }
+
+  function renderFlowModeSeg() {
+    Array.prototype.forEach.call($('flowModeSeg').children, function (button) {
+      button.setAttribute('aria-checked', String(button.getAttribute('data-mode') === store.settings.flowMode));
+    });
+  }
+
+  $('flowModeSeg').addEventListener('click', function (event) {
+    var button = event.target.closest('button[data-mode]');
+    if (!button) { return; }
+    store.settings.flowMode = button.getAttribute('data-mode');
+    saveSoon();
+    renderFlowModeSeg();
+    renderFlow();
+  });
+  $('flowStep').addEventListener('click', step);
+  $('flowBack').addEventListener('click', back);
+  $('flowZoomIn').addEventListener('click', function () { flow.zoom = Math.min(2.5, (flow.zoom || fitZoom()) * 1.2); applyFlowZoom(); });
+  $('flowZoomOut').addEventListener('click', function () { flow.zoom = Math.max(0.3, (flow.zoom || fitZoom()) / 1.2); applyFlowZoom(); });
+  $('flowFit').addEventListener('click', function () { flow.zoom = 0; applyFlowZoom(); });
+  window.addEventListener('resize', function () { if (!flow.zoom) { applyFlowZoom(); } });
+
+  $('flowView').addEventListener('click', function (event) {
+    var node = event.target.closest('.fc-node');
+    if (!node) { return; }
+    var line = Number(node.getAttribute('data-line'));
+    if (line > 0) { goToLine(line); }
+  });
+
+  function programName() {
+    var program = currentProgram();
+    return (program ? program.name : 'programma.asm').replace(/\.asm$/i, '');
+  }
+
+  function downloadBlob(blob, name) {
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(function () { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
+  }
+
+  function exportFlow(format) {
+    var result = engine.flow(source.value, (store.settings.flowMode === 'asm' ? 1 : 0) | 2);
+    if (!result.ok) { toast('Correggi gli errori prima di esportare il diagramma.'); return; }
+    var name = programName() + '-diagramma';
+    var svgBlob = new Blob([result.svg], { type: 'image/svg+xml' });
+    if (format === 'svg') { downloadBlob(svgBlob, name + '.svg'); return; }
+    var image = new Image();
+    var url = URL.createObjectURL(svgBlob);
+    image.onload = function () {
+      var scale = 2;
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(result.width * scale);
+      canvas.height = Math.round(result.height * scale);
+      var context = canvas.getContext('2d');
+      context.scale(scale, scale);
+      context.drawImage(image, 0, 0, result.width, result.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(function (blob) {
+        if (blob) { downloadBlob(blob, name + '.png'); }
+        else { toast('Esportazione PNG non riuscita: prova con SVG.'); }
+      }, 'image/png');
+    };
+    image.onerror = function () { URL.revokeObjectURL(url); toast('Esportazione PNG non riuscita: prova con SVG.'); };
+    image.src = url;
+  }
+
+  $('flowExport').addEventListener('click', function () {
+    openSheet('Esporta il diagramma', function (body) {
+      body.appendChild(el('p', 'muted', 'Il diagramma esce con sfondo bianco, pronto per una presentazione, una verifica o un documento. Il testo è quello scelto: ' +
+        (store.settings.flowMode === 'asm' ? 'istruzioni Assembly.' : 'pseudocodice.')));
+      var actions = el('div', 'row-actions');
+      actions.appendChild(button('Immagine PNG', 'primary', function () { closeSheet(); exportFlow('png'); }, 'i-image'));
+      actions.appendChild(button('Disegno SVG', '', function () { closeSheet(); exportFlow('svg'); }, 'i-download'));
+      body.appendChild(actions);
+      body.appendChild(el('p', 'muted', 'SVG resta nitido a qualsiasi dimensione e si apre con Word, Google Documenti, PowerPoint e Inkscape.'));
+    });
+  });
+
   /* ---------------- Tabs ---------------- */
 
   function isWide() { return window.matchMedia('(min-width: 1000px)').matches; }
@@ -1021,6 +1179,11 @@
   function setTab(tab) {
     app.setAttribute('data-tab', tab);
     if (tab === 'run' && run.state) { requestAnimationFrame(function () { renderTrace(run.state); }); }
+    if (tab === 'flow') {
+      requestAnimationFrame(function () {
+        if (flow.dirty) { renderFlow(); } else { applyFlowZoom(); highlightFlow(true); }
+      });
+    }
   }
 
   document.querySelector('.tabbar').addEventListener('click', function (event) {
@@ -1596,6 +1759,7 @@
     applyTheme();
     applyWrap();
     renderFormatSeg();
+    renderFlowModeSeg();
     window.Tasm2Engine.load().then(function (loaded) {
       engine = loaded;
       H.setMnemonics(engine.mnemonics());

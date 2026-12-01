@@ -13,6 +13,7 @@
 #include "executor/Executor.h"
 #include "docs/Documentation.h"
 #include "intellisense/Intellisense.h"
+#include "flow/Flowchart.h"
 #include "ExamplesData.h"
 
 #ifdef __EMSCRIPTEN__
@@ -350,6 +351,27 @@ TASM2_EXPORT const char *tasm2_input(const char *text)
         Executor::step(context);
     }
     return finish(stateJson());
+}
+
+// Flowchart of the program as SVG. flags: 1 = assembly instead of pseudocode,
+// 2 = standalone file with its own colors, 4 = dark colors (with 2).
+TASM2_EXPORT const char *tasm2_flow(const char *source, int flags)
+{
+    ParseResult result = Parser::parseSource(source);
+    if (result.errors.empty() == false)
+    {
+        return finish("{\"ok\":false,\"errors\":" + errorsJson(result.errors) + "}");
+    }
+    Flowchart::Options options;
+    options.pseudocode = (flags & 1) == 0;
+    Flowchart::Diagram diagram = Flowchart::build(result, options);
+    if (diagram.charts.empty())
+    {
+        return finish("{\"ok\":false,\"errors\":[]}");
+    }
+    std::string svg = Flowchart::toSvg(diagram, options, (flags & 2) != 0, (flags & 4) != 0 ? "dark" : "light");
+    return finish("{\"ok\":true,\"width\":" + number((int)diagram.width) + ",\"height\":" + number((int)diagram.height) +
+                  ",\"svg\":" + quote(svg) + "}");
 }
 
 // Explanation of a word: instruction, register, directive or a list of

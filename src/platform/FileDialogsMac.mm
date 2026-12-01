@@ -46,3 +46,23 @@ bool FileDialogs::chooseSavePath(std::string &outPath)
         return true;
     }
 }
+
+bool FileDialogs::chooseSaveSvgPath(std::string &outPath, const std::string &defaultName)
+{
+    @autoreleasepool
+    {
+        NSSavePanel *panel = [NSSavePanel savePanel];
+        [panel setTitle:@"Esporta il diagramma di flusso"];
+        [panel setNameFieldStringValue:[NSString stringWithUTF8String:defaultName.c_str()]];
+        [panel setCanCreateDirectories:YES];
+        NSWindow *keyWindow = [NSApp keyWindow];
+        NSModalResponse response = [panel runModal];
+        [keyWindow makeKeyAndOrderFront:nil];
+        if (response != NSModalResponseOK)
+        {
+            return false;
+        }
+        outPath = [[[panel URL] path] UTF8String];
+        return true;
+    }
+}
