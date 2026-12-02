@@ -1,0 +1,40 @@
+name: Segnala un errore
+description: TASM2 si comporta in modo sbagliato o si blocca
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Grazie della segnalazione! Più dettagli ci dai, più in fretta riusciamo a correggere il problema.
+  - type: dropdown
+    id: edizione
+    attributes:
+      label: Edizione
+      options:
+        - TASM2 IDE (Windows)
+        - TASM2 IDE (macOS)
+        - TASM2 IDE (Linux)
+        - TASM2 Web (browser o telefono)
+        - IDE nel browser
+        - tasm2 / tasm2-tui (terminale)
+        - Estensione VS Code
+    validations:
+      required: true
+  - type: input
+    id: versione
+    attributes:
+      label: Versione
+      description: La trovi nel menu Crediti dell'IDE, nel menu ⋯ di TASM2 Web oppure con `tasm2 --version`.
+      placeholder: es. 1.2.0
+  - type: textarea
+    id: cosa
+    attributes:
+      label: Cosa succede
+      description: Cosa hai fatto, cosa ti aspettavi e cosa è successo invece.
+    validations:
+      required: true
+  - type: textarea
+    id: programma
+    attributes:
+      label: Programma .asm
+      description: Incolla il programma che dà il problema (anche solo la parte che serve).
+      render: asm
