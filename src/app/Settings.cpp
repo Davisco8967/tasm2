@@ -10,9 +10,9 @@
 EM_JS_DEPS(tasm2Settings, "$UTF8ToString,$stringToNewUTF8");
 
 EM_JS(char *, tasm2LoadStoredSettings, (), {
-    var text = '';
+    var text = "";
     try {
-        text = window.localStorage.getItem('tasm2-settings') || '';
+        text = window.localStorage.getItem('tasm2-settings') || "";
     } catch (error) {
     }
     return stringToNewUTF8(text);

@@ -236,13 +236,17 @@ void IdeScreen::render(AppState &state)
     {
         problemsHeight = ImGui::GetContentRegionAvail().y * 0.45f;
     }
-    float docsHeight = ImGui::GetContentRegionAvail().y - buttonHeight - problemsHeight - ImGui::GetStyle().ItemSpacing.y * 2.0f;
+    float docsHeight = ImGui::GetContentRegionAvail().y - buttonHeight - ImGui::GetFrameHeight() - problemsHeight - ImGui::GetStyle().ItemSpacing.y * 3.0f;
     ImGui::BeginChild("DocsPane", ImVec2(0.0f, docsHeight), ImGuiChildFlags_None);
     renderSidebarContent(state);
     ImGui::EndChild();
 
     renderProblems(state, problemsHeight);
 
+    if (ImGui::Button("Diagramma di flusso  (F6)", ImVec2(ImGui::GetContentRegionAvail().x, 0.0f)))
+    {
+        state.showFlowWindow = (state.showFlowWindow == false);
+    }
     if (ImGui::Button("ESEGUI  (F5)", ImVec2(ImGui::GetContentRegionAvail().x, buttonHeight)))
     {
         Actions::runProgram(state);

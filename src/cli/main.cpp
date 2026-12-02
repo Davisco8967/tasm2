@@ -10,6 +10,7 @@
 #include "ui/ValueFormat.h"
 #include "docs/Documentation.h"
 #include "parser/Tokens.h"
+#include "flow/Flowchart.h"
 
 #ifdef _WIN32
 #include <io.h>
@@ -33,6 +34,8 @@ namespace
         std::string command;
         std::string filePath;
         bool json;
+        bool assembly;
+        std::string theme;
         int maxSteps;
         ValueEncoding encoding;
     };
@@ -47,12 +50,15 @@ namespace
             "  tasm2 check FILE.asm   controlla gli errori senza eseguire\n"
             "  tasm2 trace FILE.asm   esegue e mostra registri e flag dopo ogni istruzione\n"
             "  tasm2 doc PAROLA       spiega un'istruzione, un registro o una direttiva\n"
+            "  tasm2 flow  FILE.asm   stampa il diagramma di flusso in formato SVG\n"
             "  tasm2 FILE.asm         come 'run'\n"
             "\n"
             "Opzioni:\n"
             "  --json                 (check) errori in formato JSON\n"
             "  --format hex|dec|bin   (trace) formato dei valori, predefinito hex\n"
             "  --max-steps N          numero massimo di istruzioni, predefinito %d\n"
+            "  --asm                  (flow) istruzioni Assembly invece dello pseudocodice\n"
+            "  --theme light|dark     (flow) colori del diagramma, predefinito light\n"
             "  --help, --version\n"
             "\n"
             "Codici di uscita: 0 ok, 1 errori nel codice, 2 errore durante l'esecuzione.\n",
@@ -62,6 +68,8 @@ namespace
     bool parseArguments(int argc, char **argv, Options &options)
     {
         options.json = false;
+        options.assembly = false;
+        options.theme = "light";
         options.maxSteps = Executor::DEFAULT_MAX_STEPS;
         options.encoding = ENC_HEX;
         std::vector<std::string> positional;
@@ -71,6 +79,15 @@ namespace
             if (argument == "--json")
             {
                 options.json = true;
+            }
+            else if (argument == "--asm")
+            {
+                options.assembly = true;
+            }
+            else if (argument == "--theme" && index + 1 < argc)
+            {
+                index = index + 1;
+                options.theme = argv[index];
             }
             else if (argument == "--max-steps" && index + 1 < argc)
             {
@@ -124,7 +141,8 @@ namespace
         {
             options.command = positional[0];
             options.filePath = positional[1];
-            return options.command == "run" || options.command == "check" || options.command == "trace" || options.command == "doc";
+            return options.command == "run" || options.command == "check" || options.command == "trace" || options.command == "doc" ||
+                   options.command == "flow";
         }
         return false;
     }
@@ -258,18 +276,13 @@ namespace
 
     std::string trimmedSource(const CodeSegment &line)
     {
-        std::string text = line.sourceText;
+        std::string text = Tokens::stripComment(line.sourceText);
         size_t start = text.find_first_not_of(" \t");
         if (start == std::string::npos)
         {
             return "";
         }
         text = text.substr(start);
-        size_t comment = text.find(';');
-        if (comment != std::string::npos)
-        {
-            text = text.substr(0, comment);
-        }
         size_t end = text.find_last_not_of(" \t");
         return text.substr(0, end + 1);
     }
@@ -321,6 +334,10 @@ namespace
                 {
                     const CodeSegment &line = ctx.code[lineIndex];
                     std::printf("#%-5d riga %-4d %-28s %s\n", steps, line.lineNumber, trimmedSource(line).c_str(), registerLine(after, options.encoding).c_str());
+                }
+                if (after.notice.empty() == false)
+                {
+                    std::printf("      nota: %s\n", after.notice.c_str());
                 }
                 if (after.outputBuffer.size() > printed)
                 {
@@ -412,6 +429,19 @@ int main(int argc, char **argv)
         return EXIT_USAGE;
     }
     ParseResult result = Parser::parseSource(source);
+    if (options.command == "flow")
+    {
+        if (result.errors.empty() == false)
+        {
+            printErrors(options, result);
+            return EXIT_PARSE_ERROR;
+        }
+        Flowchart::Options flowOptions;
+        flowOptions.pseudocode = (options.assembly == false);
+        Flowchart::Diagram diagram = Flowchart::build(result, flowOptions);
+        std::printf("%s\n", Flowchart::toSvg(diagram, flowOptions, true, options.theme == "dark" ? "dark" : "light").c_str());
+        return 0;
+    }
     if (options.command == "check")
     {
         printErrors(options, result);

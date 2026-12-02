@@ -65,6 +65,9 @@ struct AppState
     int pendingExample;
     int pendingEditorLine;
     float fontScale;
+    bool showFlowWindow;
+    bool flowAssembly;
+    float flowZoom;
 };
 
 void initAppState(AppState &state);

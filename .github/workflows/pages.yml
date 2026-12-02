@@ -1,0 +1,62 @@
+name: Sito
+
+# Publishes site/ (landing page + TASM2 Web) on GitHub Pages.
+# One-time setup: Settings > Pages > Build and deployment > Source: GitHub Actions.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "site/**"
+      - "src/**"
+      - "examples/**"
+      - "CMakeLists.txt"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build the engine for TASM2 Web
+        run: |
+          emcmake cmake -S . -B build-engine -DCMAKE_BUILD_TYPE=Release -DTASM2_GUI=OFF
+          cmake --build build-engine --target tasm2_engine -j4
+          mkdir -p site/app/engine
+          cp build-engine/tasm2-engine.js site/app/engine/
+      - name: Test and refresh the landing page data
+        run: |
+          node site/tools/test-engine.js
+          node site/tools/build-story.js
+      - name: Prepare the site
+        run: |
+          mkdir -p public
+          cp -r site/index.html site/assets site/app public/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

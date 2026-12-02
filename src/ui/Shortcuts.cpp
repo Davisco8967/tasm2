@@ -37,6 +37,10 @@ void Shortcuts::handle(AppState &state)
     {
         Actions::runProgram(state);
     }
+    if (ImGui::IsKeyPressed(ImGuiKey_F6) && state.currentScreen != SCREEN_WELCOME)
+    {
+        state.showFlowWindow = (state.showFlowWindow == false);
+    }
 
     if (io.WantTextInput)
     {

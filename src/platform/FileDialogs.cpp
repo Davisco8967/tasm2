@@ -4,13 +4,14 @@
 #include <windows.h>
 #include <commdlg.h>
 
-static bool runDialog(std::string &outPath, bool saving)
+static bool runDialog(std::string &outPath, bool saving, const char *defaultName = "programma.asm",
+                      const char *filter = "File Assembly (*.asm)\0*.asm\0Tutti i file\0*.*\0", const char *extension = "asm")
 {
     char fileName[MAX_PATH];
     fileName[0] = '\0';
     if (saving)
     {
-        lstrcpynA(fileName, "programma.asm", MAX_PATH);
+        lstrcpynA(fileName, defaultName, MAX_PATH);
     }
     OPENFILENAMEA ofn;
     ZeroMemory(&ofn, sizeof(ofn));
@@ -18,9 +19,9 @@ static bool runDialog(std::string &outPath, bool saving)
     ofn.hwndOwner = GetActiveWindow();
     ofn.lpstrFile = fileName;
     ofn.nMaxFile = sizeof(fileName);
-    ofn.lpstrFilter = "File Assembly (*.asm)\0*.asm\0Tutti i file\0*.*\0";
+    ofn.lpstrFilter = filter;
     ofn.nFilterIndex = 1;
-    ofn.lpstrDefExt = "asm";
+    ofn.lpstrDefExt = extension;
     BOOL result = FALSE;
     if (saving)
     {
@@ -53,6 +54,11 @@ bool FileDialogs::chooseOpenPath(std::string &outPath)
 bool FileDialogs::chooseSavePath(std::string &outPath)
 {
     return runDialog(outPath, true);
+}
+
+bool FileDialogs::chooseSaveSvgPath(std::string &outPath, const std::string &defaultName)
+{
+    return runDialog(outPath, true, defaultName.c_str(), "Immagine SVG (*.svg)\0*.svg\0", "svg");
 }
 
 #elif defined(__EMSCRIPTEN__)
@@ -104,6 +110,13 @@ bool FileDialogs::chooseOpenPath(std::string &outPath)
 bool FileDialogs::chooseSavePath(std::string &outPath)
 {
     (void)outPath;
+    return false;
+}
+
+bool FileDialogs::chooseSaveSvgPath(std::string &outPath, const std::string &defaultName)
+{
+    (void)outPath;
+    (void)defaultName;
     return false;
 }
 
@@ -179,6 +192,40 @@ bool FileDialogs::chooseSavePath(std::string &outPath)
     if (hasProgram("kdialog"))
     {
         return runAndReadPath("kdialog --title 'Salva file Assembly' --getsavefilename programma.asm '*.asm *.ASM|File Assembly' 2>/dev/null", outPath);
+    }
+    return false;
+}
+
+static std::string shellQuote(const std::string &text)
+{
+    std::string quoted = "'";
+    for (size_t index = 0; index < text.size(); index = index + 1)
+    {
+        if (text[index] == '\'')
+        {
+            quoted += "'\\''";
+        }
+        else
+        {
+            quoted += text[index];
+        }
+    }
+    return quoted + "'";
+}
+
+bool FileDialogs::chooseSaveSvgPath(std::string &outPath, const std::string &defaultName)
+{
+    if (hasProgram("zenity"))
+    {
+        return runAndReadPath("zenity --file-selection --save --confirm-overwrite --title='Esporta il diagramma di flusso' "
+                              "--file-filter='Immagine SVG | *.svg' --filename=" + shellQuote(defaultName) + " 2>/dev/null",
+                              outPath);
+    }
+    if (hasProgram("kdialog"))
+    {
+        return runAndReadPath("kdialog --title 'Esporta il diagramma di flusso' --getsavefilename " + shellQuote(defaultName) +
+                                  " '*.svg|Immagine SVG' 2>/dev/null",
+                              outPath);
     }
     return false;
 }

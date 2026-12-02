@@ -34,4 +34,7 @@ void initAppState(AppState &state)
     state.pendingExample = -1;
     state.pendingEditorLine = -1;
     state.fontScale = 1.0f;
+    state.showFlowWindow = false;
+    state.flowAssembly = false;
+    state.flowZoom = 1.0f;
 }

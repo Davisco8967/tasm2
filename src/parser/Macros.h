@@ -7,6 +7,7 @@
 struct SourceLine {
     std::string text;
     int originalLineNumber;
+    std::string display;   // text before constants are replaced, for display
 };
 
 struct MacroError {

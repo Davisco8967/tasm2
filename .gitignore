@@ -7,3 +7,4 @@ settings.ini
 .DS_Store
 node_modules/
 *.vsix
+site/app/engine/

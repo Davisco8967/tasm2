@@ -28,6 +28,16 @@ bool Semantics::parseSignedNumber(const std::string &token, long long &value)
     }
     if (body[0] == '\'' || body[0] == '"')
     {
+        if (body.size() == 4 && body[3] == body[0] && body[1] != body[0])
+        {
+            // 'AB' is the word 4142h, as in TASM.
+            value = ((long long)(unsigned char)body[1] << 8) | (long long)(unsigned char)body[2];
+            if (negative)
+            {
+                value = -value;
+            }
+            return true;
+        }
         if (body.size() == 3 && body[2] == body[0])
         {
             long long charValue = (long long)(unsigned char)body[1];
@@ -89,6 +99,11 @@ bool Semantics::parseSignedNumber(const std::string &token, long long &value)
             return false;
         }
         result = result * base + digitValue;
+        if (result > 0xFFFFFFFFLL)
+        {
+            // Far beyond 32 bits: not a value the 8086 can use.
+            return false;
+        }
     }
     if (negative)
     {
@@ -352,6 +367,13 @@ namespace
             }
             else
             {
+                long long numeric = 0;
+                if (Semantics::parseSignedNumber(trimmed, numeric) == false)
+                {
+                    addSemanticError(result, line, "Valore non valido: " + trimmed +
+                                                       ". Usa un numero (es. 10, 0Ah, 1010b), un carattere tra apici o un'espressione come 5*2.",
+                                     ERR_INVALID_OPERANDS);
+                }
                 return;
             }
         }
@@ -646,6 +668,52 @@ void Semantics::validate(ParseResult &result)
         }
         table.variables.push_back(upper);
         table.variableTypes.push_back(data.type);
+    }
+    // Every initial value must be a number, a string, ? or a variable name
+    // (its offset): anything else would silently become 0.
+    for (size_t index = 0; index < result.dataLines.size(); index = index + 1)
+    {
+        const DataSegment &data = result.dataLines[index];
+        std::vector<std::string> values;
+        if (data.isDup)
+        {
+            values = Tokens::splitByComma(data.dupValue);
+        }
+        else if (data.isArray)
+        {
+            values = data.elements;
+        }
+        else
+        {
+            values.push_back(data.initValue);
+        }
+        for (size_t value = 0; value < values.size(); value = value + 1)
+        {
+            std::string trimmed = Tokens::trim(values[value]);
+            long long numeric = 0;
+            if (trimmed.empty() || trimmed == "?" || Tokens::classifyValue(trimmed) == VALUE_STRING ||
+                Semantics::parseSignedNumber(trimmed, numeric))
+            {
+                continue;
+            }
+            std::string name = Tokens::toUpper(trimmed);
+            if (startsWithKeyword(name, "OFFSET"))
+            {
+                name = Tokens::trim(name.substr(6));
+            }
+            if (indexOf(table.variables, name) >= 0)
+            {
+                continue;
+            }
+            ParseError error;
+            error.lineNumber = data.lineNumber;
+            error.lineText = "";
+            error.message = "Valore non valido: " + trimmed +
+                            ". Usa un numero (es. 10, 0Ah, 1010b), un carattere tra apici, ? o il nome di una variabile.";
+            error.type = ERR_BAD_ARRAY;
+            result.errors.push_back(error);
+            break;
+        }
     }
     for (size_t index = 0; index < result.codeLines.size(); index = index + 1)
     {

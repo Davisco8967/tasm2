@@ -328,7 +328,9 @@ void test_runtime_overflow_add_note() {
     Executor::step(ctx);
     Executor::step(ctx);
     const MachineState &machine = Executor::current(ctx);
-    assert(machine.outputBuffer.find("overflow") != std::string::npos);
+    // The note is kept apart from what the program prints.
+    assert(machine.notice.find("Overflow") != std::string::npos);
+    assert(machine.outputBuffer.find("verflow") == std::string::npos);
 }
 
 void test_runtime_overflow_absent_when_no_overflow() {
@@ -339,6 +341,7 @@ void test_runtime_overflow_absent_when_no_overflow() {
     Executor::step(ctx);
     const MachineState &machine = Executor::current(ctx);
     assert(machine.outputBuffer.find("overflow") == std::string::npos);
+    assert(machine.notice.empty());
 }
 
 void test_registers_segment_roundtrip() {

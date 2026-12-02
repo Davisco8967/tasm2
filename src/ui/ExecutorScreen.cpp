@@ -131,6 +131,12 @@ static void renderControls(AppState &state)
     }
     ImGui::EndDisabled();
 
+    ImGui::SameLine();
+    if (ImGui::Button(state.showFlowWindow ? "Nascondi diagramma" : "Diagramma di flusso"))
+    {
+        state.showFlowWindow = (state.showFlowWindow == false);
+    }
+
     std::string backLabel = "Torna all'IDE";
     float backWidth = ImGui::CalcTextSize(backLabel.c_str()).x + ImGui::GetStyle().FramePadding.x * 2.0f;
     ImGui::SameLine();

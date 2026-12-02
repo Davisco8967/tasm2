@@ -168,7 +168,7 @@ namespace
         {"DW", "Define Word: dichiara dati da 16 bit. Es. totale DW 1000."},
         {"DD", "Define Doubleword: dichiara dati da 32 bit."},
         {"DUP", "Ripete un valore: vettore DB 10 DUP(0) crea 10 byte a zero; DUP(?) li lascia non inizializzati."},
-        {"EQU", "Definisce una costante: N EQU 10. Ogni N nel codice viene sostituito con 10."},
+        {"EQU", "Definisce una costante: N EQU 10. Ogni N nel codice viene sostituito con 10. Accetta espressioni (N*2, (N+1)*2) e $, la posizione corrente nei dati: LUNG EQU $ - msg vale la lunghezza di msg."},
         {"PROC", "Inizio di una procedura: nome PROC. Si chiama con CALL nome e termina con RET."},
         {"ENDP", "Fine di una procedura: nome ENDP."},
         {"END", "Fine del programma. END inizio indica l'etichetta da cui parte l'esecuzione."},

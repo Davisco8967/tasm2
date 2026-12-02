@@ -1,40 +1,93 @@
 {
   "name": "tasm2-asm8086",
   "displayName": "TASM2 Assembly 8086",
-  "description": "Colori, errori spiegati, documentazione ed esecuzione di programmi Assembly 8086 con TASM2.",
+  "description": "Colori, errori spiegati, documentazione, diagramma di flusso ed esecuzione di programmi Assembly 8086 con TASM2.",
   "version": "1.1.0",
   "publisher": "tasm2",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/Davisco8967/tasm2" },
-  "engines": { "vscode": "^1.80.0" },
-  "categories": ["Programming Languages", "Education", "Linters"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Davisco8967/tasm2"
+  },
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Education",
+    "Linters"
+  ],
   "main": "./extension.js",
   "activationEvents": [],
   "contributes": {
     "languages": [
       {
         "id": "asm8086",
-        "aliases": ["Assembly 8086", "asm8086"],
-        "extensions": [".asm", ".ASM"],
+        "aliases": [
+          "Assembly 8086",
+          "asm8086"
+        ],
+        "extensions": [
+          ".asm",
+          ".ASM"
+        ],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
-      { "language": "asm8086", "scopeName": "source.asm8086", "path": "./syntaxes/asm8086.tmLanguage.json" }
+      {
+        "language": "asm8086",
+        "scopeName": "source.asm8086",
+        "path": "./syntaxes/asm8086.tmLanguage.json"
+      }
     ],
     "commands": [
-      { "command": "tasm2.run", "title": "TASM2: Esegui il programma", "icon": "$(play)" },
-      { "command": "tasm2.debug", "title": "TASM2: Apri nel debugger passo-passo", "icon": "$(debug)" },
-      { "command": "tasm2.check", "title": "TASM2: Controlla gli errori" }
+      {
+        "command": "tasm2.run",
+        "title": "TASM2: Esegui il programma",
+        "icon": "$(play)"
+      },
+      {
+        "command": "tasm2.debug",
+        "title": "TASM2: Apri nel debugger passo-passo",
+        "icon": "$(debug)"
+      },
+      {
+        "command": "tasm2.check",
+        "title": "TASM2: Controlla gli errori"
+      },
+      {
+        "command": "tasm2.flow",
+        "title": "TASM2: Diagramma di flusso",
+        "icon": "$(type-hierarchy)"
+      }
     ],
     "menus": {
       "editor/title": [
-        { "command": "tasm2.run", "when": "editorLangId == asm8086", "group": "navigation" },
-        { "command": "tasm2.debug", "when": "editorLangId == asm8086", "group": "navigation" }
+        {
+          "command": "tasm2.run",
+          "when": "editorLangId == asm8086",
+          "group": "navigation"
+        },
+        {
+          "command": "tasm2.debug",
+          "when": "editorLangId == asm8086",
+          "group": "navigation"
+        },
+        {
+          "command": "tasm2.flow",
+          "when": "editorLangId == asm8086",
+          "group": "navigation"
+        }
       ]
     },
     "keybindings": [
-      { "command": "tasm2.run", "key": "ctrl+f5", "mac": "cmd+f5", "when": "editorLangId == asm8086" }
+      {
+        "command": "tasm2.run",
+        "key": "ctrl+f5",
+        "mac": "cmd+f5",
+        "when": "editorLangId == asm8086"
+      }
     ],
     "configuration": {
       "title": "TASM2",

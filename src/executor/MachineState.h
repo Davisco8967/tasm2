@@ -51,6 +51,12 @@ struct MachineState
 
     bool halted;
     int currentInstruction;
+    // Instructions executed since the start. Unlike the history size it
+    // stays right after the oldest states are dropped (HISTORY_LIMIT).
+    int stepCount;
+    // Teaching note about the last instruction (e.g. a signed overflow).
+    // Shown next to the flags, never mixed with the program output.
+    std::string notice;
 };
 
 #endif

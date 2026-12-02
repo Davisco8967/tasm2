@@ -65,6 +65,10 @@ void MenuBar::render(AppState &state)
             {
                 Actions::runProgram(state);
             }
+            if (ImGui::MenuItem("Diagramma di flusso", "F6", state.showFlowWindow))
+            {
+                state.showFlowWindow = (state.showFlowWindow == false);
+            }
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Impostazioni"))

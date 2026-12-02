@@ -81,6 +81,7 @@ void HelpScreen::render(AppState &state)
             definitionRow((modifier + "+N / O / S").c_str(), "Nuovo file, apri, salva");
             definitionRow((modifier + "+Shift+S").c_str(), "Salva con nome");
             definitionRow("F5", "Esegui il programma");
+            definitionRow("F6", "Mostra o nasconde il diagramma di flusso");
             definitionRow("F1", "Apri questa guida");
             definitionRow("Freccia destra", "Esecutore: esegue l'istruzione successiva");
             definitionRow("Freccia sinistra", "Esecutore: torna indietro di un'istruzione");
