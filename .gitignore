@@ -8,3 +8,8 @@ settings.ini
 node_modules/
 *.vsix
 site/app/engine/
+dist/
+*.AppImage
+.vscode/
+.idea/
+Thumbs.db

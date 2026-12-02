@@ -352,15 +352,17 @@ void HelpScreen::renderCredits(AppState &state)
     bool open = true;
     if (ImGui::BeginPopupModal("Crediti", &open, ImGuiWindowFlags_AlwaysAutoResize))
     {
-        ImGui::TextUnformatted("TASM2 IDE");
+        ImGui::Text("TASM2 IDE %s", TASM2_VERSION);
         ImGui::Separator();
         ImGui::TextUnformatted("Simulatore ed editor Assembly 8086");
         ImGui::Spacing();
         ImGui::TextUnformatted("Autori:");
         ImGui::BulletText("Earl Denver Balitaan Manalili");
         ImGui::BulletText("Davide Scozzi");
-        ImGui::TextUnformatted("della 3°Binfv 2025/2026 dell'");
+        ImGui::TextUnformatted("della 3ª Binfv 2025/2026 dell'");
         ImGui::TextUnformatted("IIS Pacinotti-Archimede di Roma");
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Licenza MIT - github.com/Davisco8967/tasm2");
         ImGui::Spacing();
         if (ImGui::Button("Chiudi"))
         {

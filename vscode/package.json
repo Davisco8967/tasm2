@@ -2,7 +2,7 @@
   "name": "tasm2-asm8086",
   "displayName": "TASM2 Assembly 8086",
   "description": "Colori, errori spiegati, documentazione, diagramma di flusso ed esecuzione di programmi Assembly 8086 con TASM2.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "tasm2",
   "license": "MIT",
   "repository": {

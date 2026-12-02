@@ -6,13 +6,21 @@
 IDE e simulatore didattico per l'<b>Assembly 8086</b>, pensato per chi inizia a studiare l'assembly a scuola.
 </p>
 
-Scrivi il programma, leggi le spiegazioni mentre digiti ed eseguilo un'istruzione alla volta, guardando registri, flag, stack e memoria. Puoi anche tornare indietro di un'istruzione.
+<p align="center">
+<a href="https://github.com/Davisco8967/tasm2/releases/latest"><img src="https://img.shields.io/github/v/release/Davisco8967/tasm2?label=versione" alt="Ultima versione"></a>
+<a href="https://github.com/Davisco8967/tasm2/actions/workflows/build.yml"><img src="https://github.com/Davisco8967/tasm2/actions/workflows/build.yml/badge.svg" alt="Compilazione e test"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/licenza-MIT-blue" alt="Licenza MIT"></a>
+</p>
 
-Progetto di Earl Denver Balitaan Manalili e Davide Scozzi, 3ª Binfv 2025/2026, IIS Pacinotti-Archimede di Roma.
+Scrivi il programma, leggi le spiegazioni mentre digiti ed eseguilo un'istruzione alla volta, guardando registri, flag, stack e memoria. Puoi anche tornare indietro di un'istruzione e vedere il diagramma di flusso del programma.
+
+Progetto di **Earl Denver Balitaan Manalili** e **Davide Scozzi**, 3ª Binfv 2025/2026, IIS Pacinotti-Archimede di Roma.
 
 <p align="center">
 <a href="https://davisco8967.github.io/tasm2/"><b>🌐 Sito di TASM2</b></a> · <a href="https://davisco8967.github.io/tasm2/app/"><b>▶ Prova TASM2 Web</b></a> (anche dal telefono)
 </p>
+
+<p align="center"><img src="site/assets/img/ide-run.webp" width="860" alt="TASM2 IDE durante l'esecuzione passo passo: registri, flag, codice con l'istruzione corrente, stack, variabili e console"></p>
 
 ## Scarica
 
@@ -204,3 +212,18 @@ Il motore (parser ed esecutore) è in `src/parser` e `src/executor`: una correzi
 **Pubblicare una nuova versione**: ogni push su `master` compila e testa il progetto su Linux e Windows. Un tag `v*` (es. `git tag v1.2.0 && git push origin v1.2.0`) compila tutte le edizioni, macOS compreso, e pubblica una Release con i file da scaricare.
 
 **Il sito**: il workflow *Sito* pubblica `site/` su GitHub Pages a ogni push su `master` che tocca il sito o il motore. Va attivato una volta sola: *Settings → Pages → Source: GitHub Actions*.
+
+## Segnalazioni e contributi
+
+Hai trovato un errore o hai un'idea? Apri una [segnalazione](https://github.com/Davisco8967/tasm2/issues/new/choose) e allega, se puoi, il programma `.asm` che dà il problema. Per proporre modifiche al codice leggi [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Autori
+
+- **Earl Denver Balitaan Manalili**
+- **Davide Scozzi**
+
+3ª Binfv, anno scolastico 2025/2026, IIS Pacinotti-Archimede di Roma.
+
+## Licenza
+
+TASM2 è distribuito con licenza [MIT](LICENSE): puoi usarlo, modificarlo e ridistribuirlo citando gli autori. Le librerie e i font inclusi hanno le proprie licenze, elencate in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
