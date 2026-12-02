@@ -162,6 +162,12 @@ void ExecutorPanels::renderFlags(const MachineState &machine)
         }
         ImGui::EndTable();
     }
+    if (machine.notice.empty() == false)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.93f, 0.55f, 0.20f, 1.0f));
+        ImGui::TextWrapped("%s", machine.notice.c_str());
+        ImGui::PopStyleColor();
+    }
 }
 
 void ExecutorPanels::renderStack(AppState &state, const MachineState &machine)

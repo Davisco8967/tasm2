@@ -158,7 +158,8 @@ Il doppio clic su `index.html` non basta: questa edizione si carica solo da un s
 ## Cosa sa fare
 
 - Le istruzioni 8086 usate a scuola, con il comportamento e i flag del processore reale: trasferimento, aritmetica, logica, scorrimenti, salti, cicli, procedure, stack, istruzioni su stringhe con `REP`, BCD, `XLAT`.
-- Le direttive TASM: `.MODEL`, `.STACK`, `.DATA`, `.CODE`, `DB/DW/DD`, `DUP`, `EQU`, `=`, `PROC/ENDP`, `END inizio`, `MACRO/ENDM`, `OFFSET`, `BYTE/WORD PTR`, e la sintassi ideal (`DATASEG`, `CODESEG`, `STARTUPCODE`, `EXITCODE`).
+- Le direttive TASM: `.MODEL`, `.STACK`, `.DATA`, `.CODE`, `DB/DW/DD`, `DUP` (anche annidati), `EQU`, `=`, `PROC/ENDP`, `END inizio`, `MACRO/ENDM`, `OFFSET`, `BYTE/WORD PTR`, i segmenti scritti per esteso (`DATI SEGMENT`, `ASSUME`, `PILA SEGMENT STACK`, `ENDS`) e la sintassi ideal (`DATASEG`, `CODESEG`, `STARTUPCODE`, `EXITCODE`).
+- Le espressioni costanti come `N*2`, `(N+1)*2`, `'a'+1`, `tab[N-1]` e il contatore `$` (`LUNG EQU $ - msg`).
 - I servizi `INT 21h` 01h, 02h, 06h, 07h, 08h, 09h, 0Ah e 4Ch.
 - Errori spiegati in italiano, come quelli di TASM, con un suggerimento su come correggerli (es. *"Dimensioni diverse: AX è a 16 bit, BL è a 8 bit"*).
 - Una guida integrata (F1): struttura del programma, registri, flag, modi di indirizzamento, servizi DOS, procedure e stack, errori comuni.

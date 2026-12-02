@@ -5,6 +5,7 @@
 #include "executor/Flags.h"
 #include "parser/Tokens.h"
 #include <cstdio>
+#include <map>
 
 namespace
 {
@@ -23,13 +24,13 @@ namespace
         state.halted = true;
     }
 
-    void reportOverflow(MachineState &state)
+    void noteOverflow(MachineState &state, int size)
     {
-        if (state.overflowFlag == false)
+        if (state.overflowFlag)
         {
-            return;
+            state.notice = std::string("Overflow (OF = 1): il risultato, letto come numero con segno, non sta in ") +
+                           (size == 1 ? "8" : "16") + " bit.";
         }
-        appendMessage(state, "Avviso: overflow aritmetico");
     }
 
     std::string hexText(int value, int digits)
@@ -60,7 +61,8 @@ namespace
         return (int)code.size();
     }
 
-    void appendValueBytes(std::vector<uint8_t> &bytes, const std::string &value, DataType type)
+    void appendValueBytes(std::vector<uint8_t> &bytes, const std::string &value, DataType type,
+                          const std::map<std::string, int> &offsets)
     {
         std::string trimmed = Tokens::trim(value);
         int width = 1;
@@ -72,7 +74,22 @@ namespace
         {
             width = 4;
         }
-        if (trimmed.size() >= 2 && (trimmed[0] == '"' || trimmed[0] == '\'') && (trimmed.size() != 3 || type == TYPE_DB))
+        bool quoted = trimmed.size() >= 2 && (trimmed[0] == '"' || trimmed[0] == '\'') && trimmed[trimmed.size() - 1] == trimmed[0];
+        if (quoted && width > 1 && (int)trimmed.size() - 2 <= width)
+        {
+            // DW 'AB' is the word 4142h, as in TASM.
+            uint32_t word = 0;
+            for (size_t index = 1; index + 1 < trimmed.size(); index = index + 1)
+            {
+                word = (word << 8) | (uint8_t)trimmed[index];
+            }
+            for (int index = 0; index < width; index = index + 1)
+            {
+                bytes.push_back((uint8_t)((word >> (8 * index)) & 0xFF));
+            }
+            return;
+        }
+        if (quoted)
         {
             char quote = trimmed[0];
             for (size_t index = 1; index < trimmed.size(); index = index + 1)
@@ -94,14 +111,27 @@ namespace
             return;
         }
         int numberValue = 0;
-        Operands::parseNumber(trimmed, numberValue);
+        if (Operands::parseNumber(trimmed, numberValue) == false)
+        {
+            // DW msg or DW OFFSET msg: the offset of the variable.
+            std::string name = Tokens::toUpper(trimmed);
+            if (name.size() > 7 && name.compare(0, 7, "OFFSET ") == 0)
+            {
+                name = Tokens::trim(name.substr(7));
+            }
+            std::map<std::string, int>::const_iterator found = offsets.find(name);
+            if (found != offsets.end())
+            {
+                numberValue = found->second;
+            }
+        }
         for (int index = 0; index < width; index = index + 1)
         {
             bytes.push_back((uint8_t)((numberValue >> (8 * index)) & 0xFF));
         }
     }
 
-    Variable buildVariable(const DataSegment &data, int offset)
+    Variable buildVariable(const DataSegment &data, int offset, const std::map<std::string, int> &offsets)
     {
         Variable var;
         var.name = data.name;
@@ -114,7 +144,7 @@ namespace
             {
                 for (size_t element = 0; element < dupElements.size(); element = element + 1)
                 {
-                    appendValueBytes(var.bytes, dupElements[element], data.type);
+                    appendValueBytes(var.bytes, dupElements[element], data.type, offsets);
                 }
             }
         }
@@ -122,12 +152,12 @@ namespace
         {
             for (size_t index = 0; index < data.elements.size(); index = index + 1)
             {
-                appendValueBytes(var.bytes, data.elements[index], data.type);
+                appendValueBytes(var.bytes, data.elements[index], data.type, offsets);
             }
         }
         else
         {
-            appendValueBytes(var.bytes, data.initValue, data.type);
+            appendValueBytes(var.bytes, data.initValue, data.type, offsets);
         }
         return var;
     }
@@ -156,10 +186,23 @@ namespace
         state.interruptFlag = true;
         state.directionFlag = false;
         state.variables.clear();
+        // First the offsets, then the values: a variable can hold the offset
+        // of another one declared further down (tabella DW msg1, msg2).
+        std::map<std::string, int> offsets;
         int offset = 0;
         for (size_t index = 0; index < parseResult.dataLines.size(); index = index + 1)
         {
-            Variable var = buildVariable(parseResult.dataLines[index], offset);
+            Variable var = buildVariable(parseResult.dataLines[index], offset, offsets);
+            if (var.name.empty() == false)
+            {
+                offsets[Tokens::toUpper(var.name)] = offset;
+            }
+            offset = offset + (int)var.bytes.size();
+        }
+        offset = 0;
+        for (size_t index = 0; index < parseResult.dataLines.size(); index = index + 1)
+        {
+            Variable var = buildVariable(parseResult.dataLines[index], offset, offsets);
             offset = offset + (int)var.bytes.size();
             state.variables.push_back(var);
         }
@@ -184,6 +227,7 @@ namespace
         state.echoInput = true;
         state.halted = false;
         state.stepCount = 0;
+        state.notice.clear();
         state.currentInstruction = firstExecutable(parseResult.codeLines, entryIndex);
         state.ip = (uint16_t)state.currentInstruction;
     }
@@ -472,7 +516,6 @@ namespace
         }
         state.carryFlag = upperHalfUsed;
         state.overflowFlag = upperHalfUsed;
-        reportOverflow(state);
     }
 
     void executeDivide(MachineState &state, const CodeSegment &line, int size)
@@ -554,7 +597,7 @@ namespace
             }
             int result = Flags::add(state, readFirst(state, line, size), readSecond(state, line, size), carryIn, isByte);
             writeFirst(state, line, result, size);
-            reportOverflow(state);
+            noteOverflow(state, size);
             return true;
         }
         if (line.opcode == OP_SUB || line.opcode == OP_SBB || line.opcode == OP_CMP)
@@ -568,7 +611,7 @@ namespace
             if (line.opcode != OP_CMP)
             {
                 writeFirst(state, line, result, size);
-                reportOverflow(state);
+                noteOverflow(state, size);
             }
             return true;
         }
@@ -586,14 +629,14 @@ namespace
             }
             state.carryFlag = savedCarry;
             writeFirst(state, line, result, size);
-            reportOverflow(state);
+            noteOverflow(state, size);
             return true;
         }
         if (line.opcode == OP_NEG)
         {
             int result = Flags::subtract(state, 0, readFirst(state, line, size), 0, isByte);
             writeFirst(state, line, result, size);
-            reportOverflow(state);
+            noteOverflow(state, size);
             return true;
         }
         if (line.opcode == OP_MUL || line.opcode == OP_IMUL)
@@ -1363,6 +1406,7 @@ bool Executor::step(ExecutionContext &ctx)
     MachineState state = ctx.history.back();
     state.waitingForInput = false;
     state.stepCount = state.stepCount + 1;
+    state.notice.clear();
     if (state.currentInstruction >= (int)ctx.code.size())
     {
         state.halted = true;

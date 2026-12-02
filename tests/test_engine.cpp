@@ -54,6 +54,117 @@ namespace
         return ".data\nvar1 DW 0\n.code\n" + body + "\nmov ah, 4Ch\nint 21h\n";
     }
 
+    void test_constant_expressions_are_computed()
+    {
+        MachineState state = runProgram(
+            ".data\nN EQU 5\nM EQU (N+1)*2\ntab DB 10 DUP(0)\n.code\n"
+            "mov ax, @data\nmov ds, ax\n"
+            "mov ax, 10+5\nmov bx, N*2\nmov cx, M\nmov dl, 'a'+1\nmov dh, -2*3\n"
+            "mov si, OFFSET tab + 2*2\nmov byte ptr [si-1*1], 7\nmov al, tab[N-2]\n"
+            "mov ah, 4Ch\nint 21h\n");
+        assert(state.bx == 10 && state.cx == 12);
+        assert(state.dx == 0xFA62);
+        assert(state.si == 4);
+        assert((state.ax & 0xFF) == 7);
+        ExecutionContext ctx;
+        runProgram(ctx, code("mov ax, 100/7\nmov bx, 100 MOD 7\nmov cx, (2+3)*(4-1)"), "");
+        assert((Executor::current(ctx).ax & 0xFF) == 14 && Executor::current(ctx).bx == 2 && Executor::current(ctx).cx == 15);
+    }
+
+    void test_location_counter_in_equ()
+    {
+        MachineState state = runProgram(
+            ".data\nmsg DB 'Ciao, mondo!'\nLUNG EQU $ - msg\ntab DW 1, 2, 3\nNTAB = ($ - tab) / 2\n.code\n"
+            "mov ax, @data\nmov ds, ax\nmov cx, LUNG\nmov dx, NTAB\nmov ah, 4Ch\nint 21h\n");
+        assert(state.cx == 12);
+        assert(state.dx == 3);
+    }
+
+    void test_nested_dup_and_word_strings()
+    {
+        MachineState state = runProgram(
+            ".data\ntab DB 2 DUP(1, 2 DUP(7))\ndopo DB 9\nw DW 'AB'\n.code\n"
+            "mov ax, @data\nmov ds, ax\nmov al, tab[2]\nmov ah, tab[3]\nmov bl, dopo\nmov cx, w\nmov ah, 4Ch\nint 21h\n");
+        assert((state.ax & 0xFF) == 7);
+        assert((state.bx & 0xFF) == 9);
+        assert(state.cx == 0x4142);
+        assert(state.variables[0].bytes.size() == 6);
+    }
+
+    void test_data_holds_offsets_of_variables()
+    {
+        MachineState state = runProgram(
+            ".data\nmsg1 DB 'A$'\ntabella DW msg1, OFFSET msg2\nmsg2 DB 'B$'\n.code\n"
+            "mov ax, @data\nmov ds, ax\nmov dx, tabella[2]\nmov ah, 09h\nint 21h\nmov ah, 4Ch\nint 21h\n");
+        assert(state.outputBuffer == "B");
+        assert(hasError(".data\nx DW pippo\n.code\nhlt\n", "Valore non valido"));
+        assert(hasError(".code\nmov ax, 5+pippo\nhlt\n", "pippo"));
+    }
+
+    void test_overflow_note_stays_out_of_output()
+    {
+        MachineState state = runProgram(code("mov al, 127\nadd al, 1\nmov dl, al\nmov ah, 02h\nint 21h"));
+        assert(state.outputBuffer == "\x80");
+        ExecutionContext ctx;
+        Executor::init(ctx, parseOk(code("mov al, 100\nmov bl, 3\nmul bl")));
+        Executor::step(ctx);
+        Executor::step(ctx);
+        Executor::step(ctx);
+        // MUL setting OF is not an error: no note.
+        assert(Executor::current(ctx).overflowFlag && Executor::current(ctx).notice.empty());
+    }
+
+    void test_source_text_keeps_constant_names()
+    {
+        ParseResult result = parseOk(".data\nQUANTI EQU 5\n.code\nmov cx, QUANTI\nhlt\n");
+        assert(result.codeLines[0].sourceText.find("QUANTI") != std::string::npos);
+        assert(result.codeLines[0].operand2 == "5");
+    }
+
+    void test_full_segment_definitions()
+    {
+        std::string source =
+            "PILA SEGMENT STACK\n"
+            "    DW 64 DUP(?)\n"
+            "PILA ENDS\n"
+            "DATI SEGMENT\n"
+            "    msg DB 'ok$'\n"
+            "    LUNG EQU $ - msg\n"
+            "DATI ENDS\n"
+            "CODICE SEGMENT\n"
+            "    ASSUME CS:CODICE, DS:DATI, SS:PILA\n"
+            "inizio:\n"
+            "    mov ax, DATI\n"
+            "    mov ds, ax\n"
+            "    mov dx, OFFSET msg\n"
+            "    mov ah, 09h\n"
+            "    int 21h\n"
+            "    mov cx, LUNG\n"
+            "    mov ah, 4Ch\n"
+            "    int 21h\n"
+            "CODICE ENDS\n"
+            "END inizio\n";
+        ExecutionContext ctx;
+        Executor::init(ctx, parseOk(source));
+        assert(Executor::current(ctx).sp == 128);
+        Executor::run(ctx, 1000);
+        const MachineState &state = Executor::current(ctx);
+        assert(state.outputBuffer == "ok");
+        assert(state.cx == 3);
+        assert(state.ds == 0x2000);
+    }
+
+    void test_bad_values_are_reported()
+    {
+        assert(hasError(".code\nmov ax, 99999999999999999999\nhlt\n", "Valore non valido"));
+        assert(hasError(".data\nmsg DB 'ciao\n.code\nhlt\n", "Stringa non chiusa"));
+        assert(hasError(".data\nx DB 70000 DUP(0)\n.code\nhlt\n", "64 KB"));
+        assert(hasError(".data\nx DW 40000 DUP(1)\n.code\nhlt\n", "64 KB"));
+        assert(hasError(".data\nx DB 300 DUP(300 DUP(300 DUP(0)))\n.code\nhlt\n", "troppo grande"));
+        MachineState state = runProgram(code("mov ax, 'ab'+1"));
+        assert(state.ax == 0x4C63);
+    }
+
     void test_offset_prints_string()
     {
         MachineState state = runProgram(".data\nprima DB 'xx'\nmsg DB 'Ciao$'\n.code\nmov ax, @data\nmov ds, ax\nmov dx, offset msg\nmov ah, 09h\nint 21h\nmov ah, 4Ch\nint 21h\n");
@@ -561,4 +672,12 @@ void runEngineTests()
     test_flowchart_assembly_mode_and_errors();
     test_flowchart_endless_jump_and_missing_exit();
     test_flowchart_every_example();
+    test_constant_expressions_are_computed();
+    test_location_counter_in_equ();
+    test_nested_dup_and_word_strings();
+    test_data_holds_offsets_of_variables();
+    test_overflow_note_stays_out_of_output();
+    test_source_text_keeps_constant_names();
+    test_full_segment_definitions();
+    test_bad_values_are_reported();
 }

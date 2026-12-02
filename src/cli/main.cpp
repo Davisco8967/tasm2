@@ -276,18 +276,13 @@ namespace
 
     std::string trimmedSource(const CodeSegment &line)
     {
-        std::string text = line.sourceText;
+        std::string text = Tokens::stripComment(line.sourceText);
         size_t start = text.find_first_not_of(" \t");
         if (start == std::string::npos)
         {
             return "";
         }
         text = text.substr(start);
-        size_t comment = text.find(';');
-        if (comment != std::string::npos)
-        {
-            text = text.substr(0, comment);
-        }
         size_t end = text.find_last_not_of(" \t");
         return text.substr(0, end + 1);
     }
@@ -339,6 +334,10 @@ namespace
                 {
                     const CodeSegment &line = ctx.code[lineIndex];
                     std::printf("#%-5d riga %-4d %-28s %s\n", steps, line.lineNumber, trimmedSource(line).c_str(), registerLine(after, options.encoding).c_str());
+                }
+                if (after.notice.empty() == false)
+                {
+                    std::printf("      nota: %s\n", after.notice.c_str());
                 }
                 if (after.outputBuffer.size() > printed)
                 {

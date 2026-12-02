@@ -876,6 +876,9 @@
         '<span class="fn">' + flag[1] + '</span><span class="fv">' + (on ? 1 : 0) + '</span><span class="fl">' + flag[2] + '</span></button>';
     });
     $('flags').innerHTML = html;
+    var note = $('flagNote');
+    note.textContent = state.notice || '';
+    note.hidden = !state.notice;
   }
   $('flags').addEventListener('click', function (event) {
     var button = event.target.closest('.flag');

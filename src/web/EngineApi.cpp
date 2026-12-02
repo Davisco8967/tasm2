@@ -191,6 +191,7 @@ namespace
         json += ",\"canBack\":" + boolText(context.history.size() > 1);
         json += ",\"steps\":" + number(state.stepCount);
         json += ",\"output\":" + quote(state.outputBuffer);
+        json += ",\"notice\":" + quote(state.notice);
         json += ",\"stackSize\":" + number((int)state.stack.size());
         json += ",\"stack\":" + bytesJson(state.stack, state.sp, state.stack.size());
         json += ",\"vars\":[";

@@ -160,20 +160,25 @@ namespace
     ftxui::Element flagsPanel(const DebuggerState &debugger)
     {
         const MachineState &machine = Executor::current(debugger.ctx);
-        return ftxui::window(ftxui::text(" Flag "), ftxui::vbox({
-                                                         ftxui::hbox({
-                                                             flagCell("CF", machine.carryFlag),
-                                                             flagCell("ZF", machine.zeroFlag),
-                                                             flagCell("SF", machine.signFlag),
-                                                             flagCell("OF", machine.overflowFlag),
-                                                         }),
-                                                         ftxui::hbox({
-                                                             flagCell("PF", machine.parityFlag),
-                                                             flagCell("AF", machine.auxiliaryFlag),
-                                                             flagCell("DF", machine.directionFlag),
-                                                             flagCell("IF", machine.interruptFlag),
-                                                         }),
-                                                     }));
+        ftxui::Elements rows = {
+            ftxui::hbox({
+                flagCell("CF", machine.carryFlag),
+                flagCell("ZF", machine.zeroFlag),
+                flagCell("SF", machine.signFlag),
+                flagCell("OF", machine.overflowFlag),
+            }),
+            ftxui::hbox({
+                flagCell("PF", machine.parityFlag),
+                flagCell("AF", machine.auxiliaryFlag),
+                flagCell("DF", machine.directionFlag),
+                flagCell("IF", machine.interruptFlag),
+            }),
+        };
+        if (machine.notice.empty() == false)
+        {
+            rows.push_back(ftxui::paragraph(machine.notice) | ftxui::color(ftxui::Color::Yellow));
+        }
+        return ftxui::window(ftxui::text(" Flag "), ftxui::vbox(rows));
     }
 
     ftxui::Element stackPanel(const DebuggerState &debugger)
@@ -189,8 +194,8 @@ namespace
             {
                 prefix = "SP -> ";
             }
-            char address[8];
-            std::snprintf(address, sizeof(address), "%04X", offset);
+            char address[16];
+            std::snprintf(address, sizeof(address), "%04X", offset & 0xFFFF);
             rows.push_back(ftxui::text(prefix + "[" + address + "] " + ValueFormat::formatWord(word, debugger.encoding)));
         }
         if (rows.empty())
