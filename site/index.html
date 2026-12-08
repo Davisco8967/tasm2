@@ -8,6 +8,9 @@
 <meta name="theme-color" content="#05080D">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://davisco8967.github.io/tasm2/">
+<link rel="alternate" hreflang="it" href="https://davisco8967.github.io/tasm2/">
+<link rel="alternate" hreflang="en" href="https://davisco8967.github.io/tasm2/en/">
+<link rel="alternate" hreflang="x-default" href="https://davisco8967.github.io/tasm2/">
 <meta property="og:title" content="TASM2, il simulatore Assembly 8086 per la scuola">
 <meta property="og:description" content="Editor e simulatore per l'Assembly 8086 con esecuzione passo passo ed errori spiegati in italiano.">
 <meta property="og:image" content="https://davisco8967.github.io/tasm2/assets/img/og.jpg">
@@ -34,6 +37,19 @@
     } catch (e) {}
   })();
 </script>
+<script data-lang-pref data-alt-lang="en" data-alt="en/">
+  /* Language: the page remembers IT or EN, chosen with the switch in the menu (shared with the M&S sites). */
+  (function (s) {
+    try {
+      var want = localStorage.getItem('ms-lang');
+      if (want && want === s.getAttribute('data-alt-lang')) { location.replace(s.getAttribute('data-alt') + location.hash); }
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest && e.target.closest('[data-lang-switch]');
+        if (a) { localStorage.setItem('ms-lang', a.getAttribute('hreflang')); }
+      });
+    } catch (e) {}
+  })(document.currentScript);
+</script>
 </head>
 <body>
 <a class="skip" href="#contenuto">Vai al contenuto</a>
@@ -56,6 +72,7 @@
       <a href="#autori">Autori</a>
     </nav>
     <div class="nav-ip" aria-hidden="true"><span class="nav-ip-k">IP</span><span id="navIp">0000h</span><span class="nav-ip-label" id="navLabel">inizio:</span></div>
+    <a class="nav-lang" translate="no" data-lang-switch href="en/" hreflang="en" lang="en" aria-label="English version">EN</a>
     <a class="btn btn-primary btn-sm" href="#scarica">Scarica</a>
   </div>
 </header>

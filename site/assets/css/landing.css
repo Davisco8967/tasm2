@@ -176,7 +176,10 @@ p { margin: 0; text-wrap: pretty; }
 .nav-ip-label { color: var(--orange); min-width: 10ch; }
 @media (max-width: 1100px) { .nav-ip-label { display: none; } }
 @media (max-width: 980px) { .nav-links { display: none; } }
-@media (max-width: 560px) { .nav-ip { display: none; } .nav-in { justify-content: space-between; } }
+.nav-lang { display: inline-flex; align-items: center; justify-content: center; flex: none; height: 38px; min-width: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2, rgba(140, 170, 210, 0.18)); color: var(--ink-2, #B8C4D4); font: 500 12.5px/1 var(--mono); letter-spacing: .08em; transition: color .2s, background .2s, border-color .2s; }
+.nav-lang:hover, .nav-lang:focus-visible { color: #fff; background: var(--blue-soft); border-color: var(--blue-deep); }
+.nav-lang + .btn { margin-left: -20px; }
+@media (max-width: 560px) { .nav-ip { display: none; } .nav-in { justify-content: space-between; } .nav-lang { margin-left: auto; } }
 
 /* ---------- Hero ---------- */
 .hero { position: relative; padding: 0 0 clamp(56px, 7vw, 96px); margin-top: calc(-1 * var(--nav-h)); padding-top: calc(var(--nav-h) + clamp(28px, 4.4vw, 56px)); overflow: hidden; isolation: isolate; }

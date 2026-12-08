@@ -45,7 +45,7 @@ jobs:
       - name: Prepare the site
         run: |
           mkdir -p public
-          cp -r site/index.html site/assets site/app public/
+          cp -r site/index.html site/en site/assets site/app public/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -15,6 +15,9 @@
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var HEXDIGITS = '0123456789ABCDEF';
+  var EN = root.lang === 'en';
+  function tr(it, en) { return EN ? en : it; }
+  var APP = EN ? '../app/?lang=en' : 'app/';
 
   function $(id) { return document.getElementById(id); }
   function all(selector, scope) { return Array.prototype.slice.call((scope || document).querySelectorAll(selector)); }
@@ -82,11 +85,11 @@
     var box = $('boot');
     var text = $('bootText');
     var lines = [
-      'TASM2 BIOS · versione ' + S.version,
-      'Processore 8086 ............ <span class="ok">OK</span>',
-      'Memoria 640 KB ............. <span class="ok">OK</span>',
-      'Registri AX BX CX DX SI .... <span class="ok">OK</span>',
-      'Guida: ' + S.instructions + ' istruzioni ....... <span class="ok">OK</span>',
+      tr('TASM2 BIOS · versione ', 'TASM2 BIOS · version ') + S.version,
+      tr('Processore 8086 ............ ', '8086 processor ............. ') + '<span class="ok">OK</span>',
+      tr('Memoria 640 KB ............. ', 'Memory 640 KB .............. ') + '<span class="ok">OK</span>',
+      tr('Registri AX BX CX DX SI .... ', 'Registers AX BX CX DX SI ... ') + '<span class="ok">OK</span>',
+      tr('Guida: ', 'Guide: ') + S.instructions + tr(' istruzioni ....... ', ' instructions ..... ') + '<span class="ok">OK</span>',
       '<span class="hi">C:\\&gt; tasm2</span>'
     ];
     var shown = 0;
@@ -350,16 +353,16 @@
       if (target) { siPtr.style.transform = 'translateX(' + target.offsetLeft + 'px)'; }
       siPtr.style.opacity = s.halted ? '0.35' : '1';
       outNode.textContent = s.out;
-      stepNode.textContent = 'passo ' + index + '/' + LAST;
+      stepNode.textContent = tr('passo ', 'step ') + index + '/' + LAST;
       if (s.halted) {
         stateNode.className = 'cpu-state done';
-        stateText.textContent = 'terminato';
+        stateText.textContent = tr('terminato', 'finished');
       } else if (pauseBtn.getAttribute('aria-pressed') === 'true') {
         stateNode.className = 'cpu-state paused';
-        stateText.textContent = 'in pausa';
+        stateText.textContent = tr('in pausa', 'paused');
       } else {
         stateNode.className = 'cpu-state';
-        stateText.textContent = 'in esecuzione';
+        stateText.textContent = tr('in esecuzione', 'running');
       }
       shown = index;
     }
@@ -380,7 +383,7 @@
 
     function setPaused(paused) {
       pauseBtn.setAttribute('aria-pressed', String(paused));
-      pauseBtn.setAttribute('aria-label', paused ? 'Riprendi' : 'Metti in pausa');
+      pauseBtn.setAttribute('aria-label', paused ? tr('Riprendi', 'Resume') : tr('Metti in pausa', 'Pause'));
       loop.paused = paused;
       loop.sync();
       render(shown < 0 ? step : shown, false);
@@ -605,23 +608,23 @@
       fit(e);
       msg.classList.remove('on');
       count.classList.remove('bad');
-      count.textContent = '0 errori';
+      count.textContent = tr('0 errori', '0 errors');
       var len = e.code.length;
       for (var k = 0; k <= len; k++) {
         (function (k) { later(function () { show(e, k); }, 300 + k * (reduceMotion ? 0 : 55)); })(k);
       }
       later(function () {
         show(e, null);
-        count.textContent = '1 errore';
+        count.textContent = tr('1 errore', '1 error');
         count.classList.add('bad');
-        $('errWhere').textContent = 'Riga ' + e.line;
+        $('errWhere').textContent = tr('Riga ', 'Line ') + e.line;
         $('errText').textContent = e.message;
         msg.classList.add('on');
       }, 300 + len * 55 + 450);
       later(function () { index++; if (active) { play(); } }, 300 + len * 55 + 450 + 3800);
     }
     fit(list[0]);
-    if (reduceMotion) { show(list[0], null); $('errWhere').textContent = 'Riga ' + list[0].line; $('errText').textContent = list[0].message; msg.classList.add('on'); count.textContent = '1 errore'; count.classList.add('bad'); return; }
+    if (reduceMotion) { show(list[0], null); $('errWhere').textContent = tr('Riga ', 'Line ') + list[0].line; $('errText').textContent = list[0].message; msg.classList.add('on'); count.textContent = tr('1 errore', '1 error'); count.classList.add('bad'); return; }
     show(list[0], 0);
     watch($('errEditor'), function (v) {
       if (v && !active) { active = true; play(); }
@@ -635,7 +638,7 @@
     var card = $('docCard');
     chips.innerHTML = words.map(function (w) { return '<button type="button" aria-pressed="false">' + w + '</button>'; }).join('');
     var buttons = all('button', chips);
-    var KIND = { register: 'Registro', directive: 'Direttiva', opcode: '' };
+    var KIND = { register: tr('Registro', 'Register'), directive: tr('Direttiva', 'Directive'), opcode: '' };
     var current = -1;
     function show(i, animate) {
       current = i;
@@ -833,7 +836,34 @@
   var demoParts = safe('demo', function () {
     var states = S.states;
     var LAST = states.length - 1;
-    var NARRATION = [
+    var NARRATION = EN ? [
+      'The program is ready. The highlighted line is the next instruction to run: scroll to run it.',
+      '<span class="op">mov ax, @data</span> AX gets the address of the data segment, <b>2000h</b>.',
+      '<span class="op">mov ds, ax</span> Now DS points to the data. Segment registers are always written through a general register.',
+      '<span class="op">mov al, 250</span> AL is <b>FAh</b>. Only the low half of AX changes: AH stays 20h.',
+      '<span class="op">add al, 10</span> 250 + 10 is 260, which does not fit in 8 bits. AL becomes <b>04h</b> and the carry flag turns on, <b>CF = 1</b>.',
+      '<span class="op">mov cx, 3</span> CX is the counter: LOOP will repeat the loop three times.',
+      '<span class="op">push cx</span> CX is saved on top of the stack and SP goes down by 2, from 0100h to <b>00FEh</b>.',
+      '<span class="op">mov dl, \'*\'</span> DL holds <b>2Ah</b>, the ASCII code of the asterisk.',
+      '<span class="op">mov ah, 02h</span> AH picks the DOS service: 02h prints the character in DL.',
+      '<span class="op">int 21h</span> The first <b>*</b> appears in the console. The service also copies the character into AL.',
+      '<span class="op">pop cx</span> CX comes back from the stack and SP goes up to 0100h.',
+      '<span class="op">loop ciclo</span> CX goes down to <b>2</b>. It is not zero, so the run jumps back to the label ciclo.',
+      '<span class="op">push cx</span> Second round: the stack now holds 2.',
+      '<span class="op">mov dl, \'*\'</span> Same character as before.',
+      '<span class="op">mov ah, 02h</span> Same print service.',
+      '<span class="op">int 21h</span> Second asterisk.',
+      '<span class="op">pop cx</span> CX is 2 again and the stack is empty again.',
+      '<span class="op">loop ciclo</span> CX goes down to <b>1</b>: one more round.',
+      '<span class="op">push cx</span> Third and last round.',
+      '<span class="op">mov dl, \'*\'</span> Last asterisk on its way.',
+      '<span class="op">mov ah, 02h</span> Print service.',
+      '<span class="op">int 21h</span> The console now shows three asterisks.',
+      '<span class="op">pop cx</span> CX is 1.',
+      '<span class="op">loop ciclo</span> CX becomes <b>0</b>, so no jump: the run goes on with the next instruction.',
+      '<span class="op">mov ah, 4Ch</span> Service 4Ch ends the program.',
+      '<span class="op">int 21h</span> End: ' + LAST + ' instructions run. Scrolling back up takes you back one step at a time.'
+    ] : [
       'Il programma è pronto. La riga evidenziata è la prossima istruzione da eseguire: scorri per eseguirla.',
       '<span class="op">mov ax, @data</span> AX riceve l\'indirizzo del segmento dati, <b>2000h</b>.',
       '<span class="op">mov ds, ax</span> Ora DS punta ai dati. Nei registri di segmento si scrive sempre passando da un registro generale.',
@@ -869,7 +899,7 @@
 
     var progress = $('scrubber');
     progress.innerHTML = states.map(function (state, index) {
-      return '<button type="button" data-step="' + index + '" aria-label="Vai al passo ' + index + '"></button>';
+      return '<button type="button" data-step="' + index + '" aria-label="' + tr('Vai al passo ', 'Go to step ') + index + '"></button>';
     }).join('');
 
     var REGS = ['ax', 'bx', 'cx', 'dx'];
@@ -909,7 +939,7 @@
         var offset = overflow > 0 ? clamp(row.offsetTop - windowBox.clientHeight / 2 + row.offsetHeight, 0, overflow) : 0;
         codeList.style.transform = 'translateY(' + (-offset) + 'px)';
       }
-      $('stepCount').textContent = 'Passo ' + step + ' di ' + LAST;
+      $('stepCount').textContent = tr('Passo ', 'Step ') + step + tr(' di ', ' of ') + LAST;
       $('narration').innerHTML = NARRATION[step] || '';
       $('ipValue').textContent = hex(state.regs.ip, 4);
       REGS.forEach(function (name) {
@@ -929,7 +959,7 @@
       $('spValue').textContent = 'SP = ' + hex(state.regs.sp, 4);
       $('storyStack').innerHTML = state.stack.length
         ? '<div class="srow"><i>[' + hex(state.regs.sp, 4) + ']</i><span>' + hex(state.stack[0], 4) + '</span></div>'
-        : '<span class="empty">vuoto</span>';
+        : '<span class="empty">' + tr('vuoto', 'empty') + '</span>';
       $('storyConsole').innerHTML = escapeHtml(state.out) + (state.halted ? '' : '<span class="cur"></span>');
       var buttons = progress.children;
       for (var b = 0; b < buttons.length; b++) {
@@ -1116,10 +1146,10 @@
   safe('download', function () {
     var RELEASE = 'https://github.com/Davisco8967/tasm2/releases/latest/download/';
     var TARGETS = {
-      windows: { title: 'TASM2 IDE per Windows', text: 'Per Windows 10 e 11. Estrai lo zip e avvia TASM2_IDE.exe.', href: RELEASE + 'TASM2-IDE-windows-x64.zip', label: 'Scarica per Windows' },
-      mac: { title: 'TASM2 IDE per macOS', text: 'App universale per Mac con processore Intel o Apple Silicon.', href: RELEASE + 'TASM2-IDE-macos-universal.zip', label: 'Scarica per macOS' },
-      linux: { title: 'TASM2 IDE per Linux', text: 'AppImage a 64 bit: rendilo eseguibile e aprilo.', href: RELEASE + 'TASM2-IDE-linux-x86_64.AppImage', label: 'Scarica per Linux' },
-      web: { title: 'TASM2 Web', text: 'Su telefono, tablet e Chromebook TASM2 si usa nel browser, senza installare nulla.', href: 'app/', label: 'Apri TASM2 Web' }
+      windows: { title: tr('TASM2 IDE per Windows', 'TASM2 IDE for Windows'), text: tr('Per Windows 10 e 11. Estrai lo zip e avvia TASM2_IDE.exe.', 'For Windows 10 and 11. Extract the zip and start TASM2_IDE.exe.'), href: RELEASE + 'TASM2-IDE-windows-x64.zip', label: tr('Scarica per Windows', 'Download for Windows') },
+      mac: { title: tr('TASM2 IDE per macOS', 'TASM2 IDE for macOS'), text: tr('App universale per Mac con processore Intel o Apple Silicon.', 'Universal app for Macs with an Intel or Apple Silicon processor.'), href: RELEASE + 'TASM2-IDE-macos-universal.zip', label: tr('Scarica per macOS', 'Download for macOS') },
+      linux: { title: tr('TASM2 IDE per Linux', 'TASM2 IDE for Linux'), text: tr('AppImage a 64 bit: rendilo eseguibile e aprilo.', '64-bit AppImage: make it executable and open it.'), href: RELEASE + 'TASM2-IDE-linux-x86_64.AppImage', label: tr('Scarica per Linux', 'Download for Linux') },
+      web: { title: 'TASM2 Web', text: tr('Su telefono, tablet e Chromebook TASM2 si usa nel browser, senza installare nulla.', 'On phones, tablets and Chromebooks TASM2 runs in the browser, with nothing to install.'), href: APP, label: tr('Apri TASM2 Web', 'Open TASM2 Web') }
     };
     function detectOs() {
       var ua = navigator.userAgent || '';
@@ -1142,15 +1172,15 @@
       var steps = document.querySelector('.install details[data-os="' + os + '"]');
       if (steps) { steps.open = true; }
       if (os === 'web') {
-        $('heroDownload').href = 'app/';
+        $('heroDownload').href = APP;
         $('heroDownloadIcon').remove();
         $('dlMainIcon').remove();
         $('heroSecondary').href = '#scarica';
-        $('heroSecondary').textContent = 'Versioni per computer';
+        $('heroSecondary').textContent = tr('Versioni per computer', 'Desktop versions');
       }
       $('heroDownloadLabel').textContent = target.label;
     } else {
-      $('dlMainLabel').textContent = 'Tutti i download';
+      $('dlMainLabel').textContent = tr('Tutti i download', 'All downloads');
     }
   });
 })();
