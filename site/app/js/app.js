@@ -615,15 +615,22 @@
   }
   /* "Fine" runs the program in slices: the page stays responsive, the console
      fills up while the program works and the button becomes "Ferma". When the
-     program asks for input it goes on by itself after the answer. */
+     program asks for input it goes on by itself after the answer, also when
+     "Fine" is pressed while the program is already waiting for input. */
   var FLOW_LIMIT = 5000000;
   var NO_LINE = -2;
   function runToEnd() {
     if (run.flowing) { stopFlow(); return; }
-    if (!canStep()) { return; }
+    if (!run.active || run.stale || !run.state || run.state.halted) { return; }
     stopPlaying();
     run.flowing = true;
     run.flowSteps = 0;
+    if (run.state.waiting) {
+      renderControls();
+      $('inputField').focus({ preventScroll: true });
+      toast('Scrivi la risposta nella console: poi il programma va avanti fino alla fine.');
+      return;
+    }
     runSlice();
   }
   function runSlice() {
@@ -642,7 +649,8 @@
     run.flowChunk = Math.max(1000, Math.min(500000, Math.round(run.flowChunk * Math.min(4, 100 / took))));
     apply(state);
     run.flowSteps += run.state.steps - before;
-    if (run.state.halted || run.state.waiting) { renderControls(); return; }
+    if (run.state.halted) { stopFlow(); return; }
+    if (run.state.waiting) { renderControls(); return; }
     if (run.flowSteps >= FLOW_LIMIT) {
       stopFlow();
       toast('Fermato dopo ' + (FLOW_LIMIT / 1000000) + ' milioni di istruzioni: forse è un ciclo infinito. Premi Fine per continuare.');
@@ -975,9 +983,10 @@
     var text = field.value;
     field.value = '';
     apply(engine.input(text));
-    if (run.flowing && !run.state.halted && !run.state.waiting) {
-      run.flowSteps = 0;
-      runSlice();
+    if (run.flowing) {
+      if (run.state.halted) { stopFlow(); }
+      else if (run.state.waiting) { renderControls(); }
+      else { run.flowSteps = 0; runSlice(); }
     }
     if (run.state.waiting) { field.focus({ preventScroll: true }); }
   });
@@ -1047,9 +1056,14 @@
     var ready = run.active && !run.stale && state;
     var forward = ready && !state.halted && !state.waiting;
     $('ctlStep').disabled = !forward;
-    var flowing = run.flowing && !!run.flowTimer;
+    // While "Fine" is on, the button stops it, also when the program is
+    // waiting for input (after the answer it would go on by itself).
+    var flowing = run.flowing;
     var end = $('ctlEnd');
-    end.disabled = !forward && !flowing;
+    end.disabled = !(ready && !state.halted) && !flowing;
+    $('inputRow').querySelector('.input-label').textContent = flowing && ready && state.waiting
+      ? 'Il programma aspetta un input: dopo l\'invio va avanti fino alla fine'
+      : 'Il programma aspetta un input';
     if (end.classList.contains('playing') !== flowing) {
       end.classList.toggle('playing', flowing);
       end.innerHTML = '<svg class="ic"><use href="#' + (flowing ? 'i-stop' : 'i-last') + '"/></svg><span>' + (flowing ? 'Ferma' : 'Fine') + '</span>';
@@ -1856,6 +1870,12 @@
     });
 
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      // A page opened with the old version keeps running it: say that a
+      // reload brings the new one.
+      var hadWorker = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (hadWorker) { toast('C\'è una versione nuova di TASM2 Web: ricarica la pagina per usarla.'); }
+      });
       navigator.serviceWorker.register('sw.js').catch(function () { /* offline mode not available */ });
     }
   }

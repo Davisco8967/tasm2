@@ -1,7 +1,7 @@
 /* TASM2 Web offline support: the whole app is cached on first visit, so it
    keeps working in class even when the Wi-Fi does not. Files are served from
    the cache and refreshed in the background (stale-while-revalidate). */
-var CACHE = 'tasm2-web-v4';
+var CACHE = 'tasm2-web-v5';
 var FILES = [
   './',
   'index.html',
@@ -26,7 +26,10 @@ var FILES = [
 ];
 
 self.addEventListener('install', function (event) {
-  event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+  // 'reload' skips the browser's HTTP cache, so a new version stores the new files.
+  event.waitUntil(caches.open(CACHE).then(function (cache) {
+    return cache.addAll(FILES.map(function (file) { return new Request(file, { cache: 'reload' }); }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function (event) {

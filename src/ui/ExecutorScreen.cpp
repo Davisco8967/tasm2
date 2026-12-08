@@ -127,10 +127,15 @@ static void renderControls(AppState &state)
     ImGui::EndDisabled();
     ImGui::SameLine();
 
-    ImGui::BeginDisabled(blockForward);
+    // Also while the program waits for input: then it goes on by itself after
+    // the answer, until the end or the next input.
+    ImGui::BeginDisabled(halted);
     if (ImGui::Button("Vai alla Fine"))
     {
-        Executor::run(state.execCtx, Executor::DEFAULT_MAX_STEPS);
+        if (waiting == false)
+        {
+            Executor::run(state.execCtx, Executor::DEFAULT_MAX_STEPS);
+        }
         state.isPlaying = false;
         state.runToEnd = true;
     }
@@ -186,7 +191,14 @@ static void renderConsole(AppState &state)
     if (waiting)
     {
         ImGui::Spacing();
-        ImGui::TextUnformatted("In attesa di input:");
+        if (state.runToEnd)
+        {
+            ImGui::TextUnformatted("In attesa di input (poi il programma va avanti fino alla fine):");
+        }
+        else
+        {
+            ImGui::TextUnformatted("In attesa di input:");
+        }
         ImGui::SameLine();
         if (wasWaitingForInput == false)
         {

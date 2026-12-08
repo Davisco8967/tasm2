@@ -298,15 +298,19 @@ namespace
         {
             status = "programma terminato";
         }
+        else if (machine.waitingForInput && debugger.runToEnd)
+        {
+            status = "in attesa di input: dopo l'Invio va avanti fino alla fine";
+        }
         else if (machine.waitingForInput)
         {
-            status = "in attesa di input: scrivi e premi Invio";
+            status = "in attesa di input: scrivi e premi Invio ([Fine] poi va avanti fino alla fine)";
         }
         else if (debugger.playing)
         {
             status = "esecuzione automatica";
         }
-        std::string keys = " [->] avanti  [<-] indietro  [spazio] play/pausa  [e] fino alla fine  [r] ricomincia  [f] formato  [q] esci ";
+        std::string keys = " [->] avanti  [<-] indietro  [spazio] play/pausa  [e/Fine] fino alla fine  [r] ricomincia  [f] formato  [q] esci ";
         return ftxui::hbox({ftxui::text(keys) | ftxui::dim | ftxui::flex_shrink, ftxui::filler(),
                             ftxui::text(" passo " + std::to_string(machine.stepCount) + " | " + status + " ") | ftxui::inverted});
     }
@@ -423,6 +427,14 @@ int main(int argc, char **argv)
             }
             return true;
         }
+        if (machine.waitingForInput && event == ftxui::Event::End)
+        {
+            // Like 'e', which here would be typed into the input: after the
+            // answer the program goes on by itself until the end.
+            debugger.playing = false;
+            debugger.runToEnd = true;
+            return true;
+        }
         if (machine.waitingForInput && event != ftxui::Event::Escape)
         {
             return false;
@@ -451,7 +463,7 @@ int main(int argc, char **argv)
             debugger.runToEnd = false;
             return true;
         }
-        if (event == ftxui::Event::Character('e'))
+        if (event == ftxui::Event::Character('e') || event == ftxui::Event::End)
         {
             Executor::run(debugger.ctx, Executor::DEFAULT_MAX_STEPS);
             debugger.playing = false;
