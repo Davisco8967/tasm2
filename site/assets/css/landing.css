@@ -760,6 +760,19 @@ path.sym-call { fill: none; }
 }
 
 /* ---------- Authors ---------- */
+/* News */
+.news-list { position: relative; list-style: none; margin: 0; padding: 0; }
+.news-list::before { content: ""; position: absolute; left: 6px; top: 10px; bottom: 24px; width: 1px; background: linear-gradient(180deg, var(--orange), var(--blue) 30%, var(--line-2)); }
+.news-item { position: relative; padding: 0 0 34px 40px; }
+.news-item:last-child { padding-bottom: 0; }
+.news-item::before { content: ""; position: absolute; left: 1px; top: 4px; width: 11px; height: 11px; border-radius: 3px; background: var(--bg); border: 2px solid var(--blue); }
+.news-item:first-child::before { background: var(--orange); border-color: var(--orange); box-shadow: 0 0 14px var(--orange); }
+.news-meta { display: flex; align-items: center; gap: 10px; margin: 0; font: 500 13px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.news-tag { padding: 4px 8px; border-radius: 6px; background: var(--blue-soft); color: var(--blue-2); }
+.news-item:first-child .news-tag { background: var(--orange-soft); color: var(--orange-2); }
+.news-item h3 { margin: 12px 0 6px; font-size: 1.3rem; }
+.news-item p:not(.news-meta) { margin: 0; max-width: 60ch; color: var(--ink-2); }
+
 .authors-sec { background: linear-gradient(180deg, transparent, var(--bg-1) 20%, var(--bg-1) 80%, transparent); }
 .authors-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(36px, 6vw, 96px); align-items: center; }
 .authors-note { margin-top: 16px; font-size: 1.02rem; color: var(--muted); max-width: 52ch; }
