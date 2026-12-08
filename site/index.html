@@ -165,8 +165,8 @@
             <article class="scard" data-i="3">
               <div class="scard-text">
                 <p class="scard-op"><span class="t-op">push</span> esempi</p>
-                <h3>Dieci esempi per iniziare</h3>
-                <p>Dalla schermata iniziale puoi aprire dieci programmi commentati, dal classico Ciao mondo all'input da tastiera fino alle procedure con i parametri passati sullo stack.</p>
+                <h3>Undici esempi per iniziare</h3>
+                <p>Dalla schermata iniziale puoi aprire undici programmi commentati: si parte dal classico Ciao mondo e dall'input da tastiera, si passa alle procedure con i parametri sullo stack e si arriva a un piccolo linguaggio di programmazione scritto in Assembly.</p>
               </div>
               <figure class="window crt"><div class="window-bar"><span>TASM2 IDE</span></div><img src="assets/img/ide-examples.webp" alt="La schermata iniziale di TASM2 con i pulsanti per creare o aprire un file e l'elenco degli esempi." width="2400" height="1500" loading="lazy"></figure>
             </article>
@@ -235,7 +235,7 @@
 
         <article class="tile tile-ex" data-glow>
           <div class="tile-head">
-            <h3>Dieci esempi commentati</h3>
+            <h3>Undici esempi commentati</h3>
             <p>Li apri dalla schermata iniziale, in ogni edizione.</p>
           </div>
           <ol class="ex-list" id="exList"></ol>
@@ -244,7 +244,7 @@
         <dl class="stats">
           <div class="stat"><dt>istruzioni supportate</dt><dd data-count="instructions">89</dd></div>
           <div class="stat"><dt>servizi di INT 21h</dt><dd data-count="8">8</dd></div>
-          <div class="stat"><dt>esempi commentati</dt><dd data-count="examples">10</dd></div>
+          <div class="stat"><dt>esempi commentati</dt><dd data-count="examples">11</dd></div>
           <div class="stat"><dt>edizioni, un solo motore</dt><dd data-count="5">5</dd></div>
         </dl>
       </div>
@@ -349,6 +349,53 @@
           <div class="phone"><img src="assets/img/web-share-dark.webp" alt="Finestra di condivisione con il codice QR del programma." width="780" height="1520" loading="lazy"></div>
           <figcaption>Condividi con un QR</figcaption>
         </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Something to try: a programming language written in Assembly -->
+  <section class="section try-sec" id="da-provare" aria-labelledby="provareTitle">
+    <div class="container try-grid">
+      <div class="try-copy">
+        <p class="label"><span class="addr">0190h</span>da_provare:</p>
+        <h2 class="display h2" id="provareTitle" data-scramble>Da provare: un linguaggio scritto in Assembly</h2>
+        <p class="section-lead">L'esempio 11 è un piccolo BASIC in italiano, scritto tutto in Assembly 8086 in più di 1.600 righe. Trasforma le parole chiave in token, calcola le espressioni con procedure ricorsive e gestisce cicli, salti e sottoprogrammi. Aprilo, premi <b>Esegui</b> e poi <b>Fine</b>: nella console puoi scrivere i tuoi programmi.</p>
+        <p class="try-title">Prova a scrivere</p>
+        <ul class="try-list">
+          <li><code>DEMO 1</code><span>il computer pensa un numero, tu lo indovini</span></li>
+          <li><code>DEMO 3</code><span>una piramide alta quanto vuoi</span></li>
+          <li><code>STAMPA 2 + 3 * 4</code><span>il calcolo viene fatto subito, con le precedenze giuste</span></li>
+          <li><code>PER I = 1 A 10: STAMPA I * I;" ";: PROSSIMO I</code><span>i quadrati in una riga sola</span></li>
+          <li><code>AIUTO</code><span>tutte le istruzioni, spiegate in italiano</span></li>
+        </ul>
+        <div class="actions">
+          <a class="btn btn-primary" href="app/#esempio=11_basic">Apri il BASIC in TASM2 Web</a>
+        </div>
+        <p class="try-note">Nell'IDE, in VS Code e da terminale lo trovi come <code>11_basic.asm</code>.</p>
+      </div>
+      <div class="card try-card">
+        <div class="card-bar"><span class="file-name">11_basic.asm · console</span><span class="step-count">TASM2 BASIC</span></div>
+        <pre class="try-term" id="tryTerm">TASM2 BASIC: un linguaggio di programmazione scritto in Assembly 8086.
+Scrivi AIUTO per le istruzioni o DEMO per un programma pronto.
+&gt; DEMO 3
+Caricato "Piramide di asterischi": scrivi ELENCO per leggerlo, ESEGUI per avviarlo.
+&gt; ESEGUI
+Quanti piani? 5
+    *
+   ***
+  *****
+ *******
+*********
+&gt; STAMPA 2 + 3 * 4
+14
+&gt; PER I = 1 A 10: STAMPA I * I;" ";: PROSSIMO I
+1 4 9 16 25 36 49 64 81 100
+&gt; 10 CHIEDI "Quanti anni hai", A
+&gt; 20 STAMPA "Fra dieci anni ne avrai "; A + 10
+&gt; ESEGUI
+Quanti anni hai? 15
+Fra dieci anni ne avrai 25
+&gt; <span class="cur"></span></pre>
       </div>
     </div>
   </section>

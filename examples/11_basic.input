@@ -1,0 +1,11 @@
+STAMPA "Ciao dal BASIC!"
+STAMPA 2 + 3 * 4, (2 + 3) * 4
+10 PER I = 1 A 5
+20 STAMPA I; " al quadrato fa "; I * I
+30 PROSSIMO I
+ELENCO
+ESEGUI
+STAMPA 7 / 0
+DEMO 4
+ESEGUI
+ESCI

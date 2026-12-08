@@ -1,0 +1,27 @@
+TASM2 BASIC: un linguaggio di programmazione scritto in Assembly 8086.
+Scrivi AIUTO per le istruzioni o DEMO per un programma pronto.
+> STAMPA "Ciao dal BASIC!"
+Ciao dal BASIC!
+> STAMPA 2 + 3 * 4, (2 + 3) * 4
+14 20
+> 10 PER I = 1 A 5
+> 20 STAMPA I; " al quadrato fa "; I * I
+> 30 PROSSIMO I
+> ELENCO
+10 PER I = 1 A 5
+20 STAMPA I; " al quadrato fa "; I * I
+30 PROSSIMO I
+> ESEGUI
+1 al quadrato fa 1
+2 al quadrato fa 4
+3 al quadrato fa 9
+4 al quadrato fa 16
+5 al quadrato fa 25
+> STAMPA 7 / 0
+Errore: divisione per zero
+> DEMO 4
+Caricato "Numeri di Fibonacci": scrivi ELENCO per leggerlo, ESEGUI per avviarlo.
+> ESEGUI
+0 1 1 2 3 5 8 13 21 34 55 89 144 233 377 610 987 1597 2584 4181 
+> ESCI
+Ciao!

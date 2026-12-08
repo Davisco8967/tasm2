@@ -304,7 +304,7 @@ p { margin: 0; text-wrap: pretty; }
 }
 .cpu-out { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 12px 18px; font: 500 16px/1.3 var(--mono); color: var(--green); text-shadow: 0 0 12px rgba(91, 228, 155, 0.35); background: rgba(0, 0, 0, 0.25); }
 .cpu-prompt { color: var(--faint); text-shadow: none; }
-.cpu-out .cur, .term .cur, .boot-text .cur { display: inline-block; width: 0.6em; height: 1.1em; background: currentColor; animation: blink 1s steps(1) infinite; vertical-align: -0.15em; }
+.cpu-out .cur, .term .cur, .boot-text .cur, .try-term .cur { display: inline-block; width: 0.6em; height: 1.1em; background: currentColor; animation: blink 1s steps(1) infinite; vertical-align: -0.15em; }
 .cpu-note { margin-top: 14px; font: 12.5px/1.5 var(--mono); color: var(--muted); text-align: right; }
 
 @media (max-width: 760px) { .hexfield { opacity: 0.55; } }
@@ -505,7 +505,7 @@ p { margin: 0; text-wrap: pretty; }
 .kbtn:hover { border-color: var(--line-3); }
 .kbtn.press, .kbtn:active { transform: translateY(2px); border-bottom-width: 1px; background: var(--blue-soft); border-color: rgba(77, 155, 255, 0.55); color: var(--blue-2); }
 
-.ex-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); grid-auto-flow: column; gap: 2px 16px; font-size: 14.5px; }
+.ex-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(6, auto); grid-auto-flow: column; gap: 2px 16px; font-size: 14.5px; }
 .ex-list li { display: flex; gap: 12px; align-items: baseline; padding: 6px 8px; border-radius: 8px; transition: background-color .3s, color .3s; color: var(--ink-2); }
 .ex-list li b { font: 500 12px/1 var(--mono); color: var(--faint); flex: none; width: 1.6em; }
 .ex-list li.on { background: rgba(255, 255, 255, 0.04); color: #fff; }
@@ -680,6 +680,28 @@ path.sym-call { fill: none; }
   .flow-grid { grid-template-columns: minmax(0, 1fr); }
   .flow-stage { order: 2; }
   .flow-svg svg { max-width: 360px; }
+}
+
+/* ---------- Something to try ---------- */
+.try-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(36px, 6vw, 80px); align-items: center; }
+.try-title { margin: 30px 0 12px; font: 600 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--orange); }
+.try-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.try-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; color: var(--ink-2); }
+.try-list code { padding: 3px 8px; border-radius: 6px; background: var(--panel-3); border: 1px solid var(--line-2); color: var(--ink); font: 500 13.5px/1.4 var(--mono); }
+.try-copy .actions { margin-top: 30px; }
+.try-note { margin-top: 16px; font-size: 14.5px; color: var(--muted); }
+.try-note code { font-family: var(--mono); color: var(--ink-2); }
+.try-card { display: flex; flex-direction: column; }
+.try-term {
+  margin: 0; height: 470px; overflow: hidden; padding: 16px 18px; background: #03060A;
+  color: var(--green); text-shadow: 0 0 10px rgba(91, 228, 155, 0.3);
+  font: 500 14px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.try-term .in { color: #fff; text-shadow: none; }
+.try-term .cur { width: 0.55em; }
+@media (max-width: 960px) {
+  .try-grid { grid-template-columns: minmax(0, 1fr); }
+  .try-term { height: 400px; font-size: 13px; }
 }
 
 /* ---------- TASM2 Web ---------- */

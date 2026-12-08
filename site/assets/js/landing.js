@@ -733,6 +733,67 @@
     if (reduceMotion) { auto.paused = true; auto.sync(); }
   });
 
+  /* "Da provare": the console of 11_basic.asm replays a real session,
+     typing the commands (in white) and printing what the program answered. */
+  safe('try', function () {
+    var term = $('tryTerm');
+    if (!term || reduceMotion) { return; }
+    var lines = term.textContent.split('\n');
+    var script = [];
+    lines.forEach(function (line, index) {
+      var answer = /^(.+\? )(-?\d+)$/.exec(line);
+      if (/^> ./.test(line)) { script.push(['out', '> '], ['in', line.slice(2)]); }
+      else if (answer) { script.push(['out', answer[1]], ['in', answer[2]]); }
+      else { script.push(['out', line]); }
+      if (index < lines.length - 1) { script.push(['nl']); }
+    });
+    var html = '';
+    var at = 0;
+    var typed = 0;
+    var timer = null;
+    var visible = false;
+    function draw() {
+      term.innerHTML = html + '<span class="cur"></span>';
+      term.scrollTop = term.scrollHeight;
+    }
+    function next() {
+      timer = null;
+      if (!visible || document.hidden) { return; }
+      var wait = 0;
+      if (at >= script.length) {
+        html = ''; at = 0; typed = 0;
+        draw();
+        schedule(700);
+        return;
+      }
+      var item = script[at];
+      if (item[0] === 'in') {
+        typed = typed + 1;
+        if (typed === 1) { html += '<span class="in">'; }
+        html = html.replace(/<\/span>$/, '') + escapeHtml(item[1].charAt(typed - 1)) + '</span>';
+        wait = 55 + Math.random() * 70;
+        if (typed >= item[1].length) { typed = 0; at = at + 1; wait = 450; }
+      } else {
+        html += item[0] === 'nl' ? '\n' : escapeHtml(item[1]);
+        at = at + 1;
+        wait = item[0] === 'nl' ? 0 : (item[1] === '> ' ? 600 : 90);
+      }
+      draw();
+      schedule(at >= script.length ? 6000 : wait);
+    }
+    function schedule(ms) {
+      if (timer) { clearTimeout(timer); }
+      timer = setTimeout(next, ms);
+    }
+    html = '';
+    draw();
+    watch(term, function (isVisible) {
+      visible = isVisible;
+      if (visible && !timer) { schedule(400); }
+    }, '0px');
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && visible && !timer) { schedule(300); } });
+  });
+
   safe('examples', function () {
     var list = $('exList');
     list.innerHTML = S.examples.map(function (e, i) {
