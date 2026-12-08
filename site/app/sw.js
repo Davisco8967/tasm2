@@ -1,7 +1,7 @@
 /* TASM2 Web offline support: the whole app is cached on first visit, so it
    keeps working in class even when the Wi-Fi does not. Files are served from
    the cache and refreshed in the background (stale-while-revalidate). */
-var CACHE = 'tasm2-web-v5';
+var CACHE = 'tasm2-web-v6';
 var FILES = [
   './',
   'index.html',
@@ -9,6 +9,8 @@ var FILES = [
   'manifest.webmanifest',
   'engine/tasm2-engine.js',
   'vendor/qrcode.js',
+  'js/lang-en.js',
+  'js/i18n.js',
   'js/engine.js',
   'js/highlight.js',
   'js/guide.js',

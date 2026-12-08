@@ -8,6 +8,9 @@
 
   function $(id) { return document.getElementById(id); }
   var H = window.Tasm2Highlight;
+  var I18N = window.Tasm2I18n || { lang: 'it', T: function (s) { return s; } };
+  var T = I18N.T;
+  if (I18N.translatePage) { I18N.translatePage(document.body); }
   var G = window.Tasm2Guide;
 
   var app = $('app');
@@ -316,7 +319,7 @@
     if (run.active && !run.stale) {
       runToLine(lineNumber);
     } else if (errorsByLine[lineNumber]) {
-      toast('Riga ' + lineNumber + ': ' + errorsByLine[lineNumber][0]);
+      toast(T('Riga {0}', lineNumber) + ': ' + errorsByLine[lineNumber][0]);
     } else {
       goToLine(lineNumber);
     }
@@ -339,10 +342,10 @@
     var button = $('problemsBtn');
     if (errors.length === 0) {
       button.className = 'problems ok';
-      button.innerHTML = '<svg class="ic"><use href="#i-check"/></svg><span>Nessun errore</span>';
+      button.innerHTML = '<svg class="ic"><use href="#i-check"/></svg><span>' + T('Nessun errore') + '</span>';
     } else {
       button.className = 'problems bad';
-      button.innerHTML = '<svg class="ic"><use href="#i-alert"/></svg><span>' + errors.length + (errors.length === 1 ? ' errore' : ' errori') + '</span>';
+      button.innerHTML = '<svg class="ic"><use href="#i-alert"/></svg><span>' + (errors.length === 1 ? T('1 errore') : T('{0} errori', errors.length)) + '</span>';
     }
     markEditorLines();
   }
@@ -384,7 +387,7 @@
     var hintText = $('hintText');
     hintDoc = null;
     if (lineErrors) {
-      hintWord.textContent = 'Riga ' + lineNumber;
+      hintWord.textContent = T('Riga {0}', lineNumber);
       hintText.textContent = lineErrors[0];
       hintDoc = { kind: 'error', line: lineNumber, messages: lineErrors };
       return;
@@ -395,17 +398,17 @@
       hintWord.textContent = doc.doc.signature;
       hintText.textContent = doc.doc.description;
     } else if (doc.kind === 'register') {
-      hintWord.textContent = 'Registro ' + word.toUpperCase();
+      hintWord.textContent = T('Registro {0}', word.toUpperCase());
       hintText.textContent = doc.note;
     } else if (doc.kind === 'directive') {
-      hintWord.textContent = 'Direttiva ' + word.toUpperCase();
+      hintWord.textContent = T('Direttiva {0}', word.toUpperCase());
       hintText.textContent = doc.note;
     } else if (doc.kind === 'list') {
       hintWord.textContent = word.toUpperCase() + '…';
       hintText.textContent = doc.matches.join(', ');
     } else {
       hintWord.textContent = '';
-      hintText.textContent = coarse ? 'Tocca un\'istruzione o un registro per leggerne la spiegazione.' : 'Metti il cursore su un\'istruzione o un registro per leggerne la spiegazione.';
+      hintText.textContent = coarse ? T('Tocca un\'istruzione o un registro per leggerne la spiegazione.') : T('Metti il cursore su un\'istruzione o un registro per leggerne la spiegazione.');
     }
   }
 
@@ -413,7 +416,7 @@
     if (!hintDoc || hintDoc.kind === 'none') { setTab('guide'); return; }
     if (hintDoc.kind === 'error') { showErrors(false); return; }
     if (hintDoc.kind === 'list') {
-      openSheet('Istruzioni che iniziano con ' + hintDoc.word.toUpperCase(), function (body) {
+      openSheet(T('Istruzioni che iniziano con {0}', hintDoc.word.toUpperCase()), function (body) {
         var list = el('div', 'list');
         hintDoc.matches.forEach(function (name) {
           var doc = lookup(name);
@@ -436,14 +439,14 @@
       var d = result.doc;
       return '<div class="doc"><span class="doc-cat">' + esc(d.category) + '</span><span class="doc-sig">' + esc(d.signature) + '</span>' +
         '<p>' + esc(d.description) + '</p><dl>' +
-        '<div><dt>Risultato</dt><dd>' + esc(d.result) + '</dd></div>' +
-        '<div><dt>Flag modificati</dt><dd>' + esc(d.flags) + '</dd></div>' +
-        '<div><dt>Esempio</dt><dd><pre class="code">' + colorize(d.example) + '</pre></dd></div></dl></div>';
+        '<div><dt>' + T('Risultato') + '</dt><dd>' + esc(d.result) + '</dd></div>' +
+        '<div><dt>' + T('Flag modificati') + '</dt><dd>' + esc(d.flags) + '</dd></div>' +
+        '<div><dt>' + T('Esempio') + '</dt><dd><pre class="code">' + colorize(d.example) + '</pre></dd></div></dl></div>';
     }
     if (result.kind === 'register' || result.kind === 'directive') {
-      return '<div class="doc"><span class="doc-cat">' + (result.kind === 'register' ? 'Registro' : 'Direttiva') + '</span><span class="doc-sig">' + esc(result.word.toUpperCase()) + '</span><p>' + esc(result.note) + '</p></div>';
+      return '<div class="doc"><span class="doc-cat">' + (result.kind === 'register' ? T('Registro') : T('Direttiva')) + '</span><span class="doc-sig">' + esc(result.word.toUpperCase()) + '</span><p>' + esc(result.note) + '</p></div>';
     }
-    return '<p class="muted">Nessuna spiegazione per "' + esc(result.word) + '".</p>';
+    return '<p class="muted">' + T('Nessuna spiegazione per "{0}".', esc(result.word)) + '</p>';
   }
 
   function showDoc(word) {
@@ -500,9 +503,9 @@
       html += '<button type="button" class="key sug" data-sug="' + esc(shown) + '">' + esc(shown) + '</button>';
     });
     if (suggestions.length) { html += '<span class="key-sep"></span>'; }
-    html += '<button type="button" class="key" data-move="-1" aria-label="Cursore a sinistra"><svg class="ic"><use href="#i-left"/></svg></button>';
-    html += '<button type="button" class="key" data-move="1" aria-label="Cursore a destra"><svg class="ic"><use href="#i-right"/></svg></button>';
-    html += '<button type="button" class="key" data-ins="    " aria-label="Rientro">⇥</button>';
+    html += '<button type="button" class="key" data-move="-1" aria-label="' + T('Cursore a sinistra') + '"><svg class="ic"><use href="#i-left"/></svg></button>';
+    html += '<button type="button" class="key" data-move="1" aria-label="' + T('Cursore a destra') + '"><svg class="ic"><use href="#i-right"/></svg></button>';
+    html += '<button type="button" class="key" data-ins="    " aria-label="' + T('Rientro') + '">⇥</button>';
     html += '<span class="key-sep"></span>';
     BASE_KEYS.forEach(function (k) { html += '<button type="button" class="key" data-ins="' + esc(k) + '">' + esc(k) + '</button>'; });
     html += '<span class="key-sep"></span>';
@@ -628,7 +631,7 @@
     if (run.state.waiting) {
       renderControls();
       $('inputField').focus({ preventScroll: true });
-      toast('Scrivi la risposta nella console: poi il programma va avanti fino alla fine.');
+      toast(T('Scrivi la risposta nella console: poi il programma va avanti fino alla fine.'));
       return;
     }
     runSlice();
@@ -653,7 +656,7 @@
     if (run.state.waiting) { renderControls(); return; }
     if (run.flowSteps >= FLOW_LIMIT) {
       stopFlow();
-      toast('Fermato dopo ' + (FLOW_LIMIT / 1000000) + ' milioni di istruzioni: forse è un ciclo infinito. Premi Fine per continuare.');
+      toast(T('Fermato dopo {0} milioni di istruzioni: forse è un ciclo infinito. Premi Fine per continuare.', FLOW_LIMIT / 1000000));
       return;
     }
     run.flowTimer = setTimeout(runSlice, 0);
@@ -674,7 +677,7 @@
     apply(state);
     run.target = -1;
     if (state.line !== lineNumber && !state.halted && !state.waiting) {
-      toast('La riga ' + lineNumber + ' non è stata raggiunta.');
+      toast(T('La riga {0} non è stata raggiunta.', lineNumber));
     }
   }
   function canStep() {
@@ -761,18 +764,18 @@
     var text = $('statusText');
     var error = runtimeError(state);
     if (state.halted && error) {
-      pill.className = 'pill error'; pill.textContent = 'Errore';
-      text.textContent = 'Il programma si è fermato per un errore.';
+      pill.className = 'pill error'; pill.textContent = T('Errore');
+      text.textContent = T('Il programma si è fermato per un errore.');
     } else if (state.halted) {
-      pill.className = 'pill done'; pill.textContent = 'Terminato';
-      text.innerHTML = 'Eseguite <b>' + state.steps + '</b> istruzioni.';
+      pill.className = 'pill done'; pill.textContent = T('Terminato');
+      text.innerHTML = T('Eseguite <b>{0}</b> istruzioni.', state.steps);
     } else if (state.waiting) {
       pill.className = 'pill wait'; pill.textContent = 'Input';
-      text.textContent = 'Il programma aspetta che tu scriva qualcosa nella console.';
+      text.textContent = T('Il programma aspetta che tu scriva qualcosa nella console.');
     } else {
-      pill.className = 'pill'; pill.textContent = run.playing ? 'In esecuzione' : (state.steps === 0 ? 'Pronto' : 'In pausa');
+      pill.className = 'pill'; pill.textContent = run.playing ? T('In esecuzione') : (state.steps === 0 ? T('Pronto') : T('In pausa'));
       var changes = changedNames(state);
-      text.innerHTML = 'Riga <b>' + state.line + '</b> · passo ' + state.steps + (changes ? ' · cambiati: <b>' + changes + '</b>' : '');
+      text.innerHTML = T('Riga <b>{0}</b> · passo {1}', state.line, state.steps) + (changes ? T(' · cambiati: <b>{0}</b>', changes) : '');
     }
   }
 
@@ -836,7 +839,7 @@
     renderTrace(run.state);
     var button = el('button', 'run-to');
     button.type = 'button';
-    button.textContent = 'Esegui fino a qui';
+    button.textContent = T('Esegui fino a qui');
     row.appendChild(button);
   });
 
@@ -859,17 +862,17 @@
     var error = runtimeError(state);
     if (state.halted) {
       card.className = 'now ' + (error ? 'error' : 'done');
-      card.innerHTML = '<span class="now-label">' + (error ? 'Errore di esecuzione' : 'Fine') + '</span>' +
+      card.innerHTML = '<span class="now-label">' + (error ? T('Errore di esecuzione') : T('Fine')) + '</span>' +
         '<span class="now-op">' + (error ? '!' : '✓') + '</span>' +
-        '<span class="now-code">' + (error ? esc(error) : 'Il programma è terminato.') + '</span>' +
-        '<span class="now-desc">' + (error ? 'Torna indietro con ◀ per vedere cosa è successo prima dell\'errore.' : 'Usa ◀ Indietro per rivedere i passi, oppure Inizio per ripartire.') + '</span>';
+        '<span class="now-code">' + (error ? esc(error) : T('Il programma è terminato.')) + '</span>' +
+        '<span class="now-desc">' + (error ? T('Torna indietro con ◀ per vedere cosa è successo prima dell\'errore.') : T('Usa ◀ Indietro per rivedere i passi, oppure Inizio per ripartire.')) + '</span>';
       return;
     }
     var op = run.ops[state.instruction];
     var name = op ? op.op : '';
     var doc = name ? lookup(name) : null;
     card.className = 'now';
-    card.innerHTML = '<span class="now-label">' + (state.waiting ? 'In attesa di input' : 'Prossima istruzione') + ' · riga ' + state.line + '</span>' +
+    card.innerHTML = '<span class="now-label">' + (state.waiting ? T('In attesa di input') : T('Prossima istruzione')) + T(' · riga {0}', state.line) + '</span>' +
       '<span class="now-op">' + esc(name || '—') + '</span>' +
       '<span class="now-code">' + H.lineToHtml(sourceLineText(state.line)) + '</span>' +
       '<span class="now-desc">' + esc(doc && doc.kind === 'opcode' ? doc.doc.description : '') + '</span>';
@@ -960,7 +963,7 @@
       box.innerHTML = html;
       box.scrollTop = box.scrollHeight;
     }
-    $('consoleNote').textContent = state.output ? state.output.replace(/\r/g, '').length + ' caratteri' : '';
+    $('consoleNote').textContent = state.output ? T('{0} caratteri', state.output.replace(/\r/g, '').length) : '';
     $('consoleCard').hidden = !state.output && !state.waiting;
     $('inputRow').hidden = !state.waiting;
     $('consoleCard').classList.toggle('waiting', state.waiting);
@@ -994,9 +997,9 @@
   function renderStack(state) {
     var bytes = state.stack;
     var sp = state.regs.sp;
-    $('stackNote').textContent = state.stackSize + ' byte · SP = ' + hex(sp, 4);
+    $('stackNote').textContent = T('{0} byte · SP = {1}', state.stackSize, hex(sp, 4));
     if (bytes.length < 2) {
-      $('stack').innerHTML = '<span class="empty">Stack vuoto: SP è in cima (' + hex(sp, 4) + ').</span>';
+      $('stack').innerHTML = '<span class="empty">' + T('Stack vuoto: SP è in cima ({0}).', hex(sp, 4)) + '</span>';
       return;
     }
     var format = store.settings.format === 'txt' ? 'hex' : store.settings.format;
@@ -1007,13 +1010,13 @@
       html += '<div class="sr' + (index === 0 ? ' top' : '') + '"><span class="sp">' + (index === 0 ? 'SP →' : '') + '</span>' +
         '<span class="sa">[' + hex(sp + index, 4) + ']</span><span class="sv">' + fmtWord(word, format) + '</span></div>';
     }
-    if (bytes.length > limit + 1) { html += '<span class="empty">… altri ' + Math.floor((bytes.length - limit) / 2) + ' valori</span>'; }
+    if (bytes.length > limit + 1) { html += '<span class="empty">' + T('… altri {0} valori', Math.floor((bytes.length - limit) / 2)) + '</span>'; }
     $('stack').innerHTML = html;
   }
 
   function renderVars(state) {
     if (!state.vars.length) {
-      $('vars').innerHTML = '<span class="empty">Nessuna variabile nel segmento dati.</span>';
+      $('vars').innerHTML = '<span class="empty">' + T('Nessuna variabile nel segmento dati.') + '</span>';
       return;
     }
     var format = store.settings.format;
@@ -1024,8 +1027,8 @@
       var prevBytes = prevVars && prevVars[varIndex] ? prevVars[varIndex].bytes : variable.bytes;
       var count = Math.floor(variable.bytes.length / width);
       var shown = Math.min(count, 64);
-      html += '<div class="var"><div class="var-head"><b>' + esc(variable.name || '(senza nome)') + '</b><span class="vt">' + variable.type + '</span>' +
-        '<span class="vo">' + hex(variable.offset, 4) + (count > 1 ? ' · ' + count + ' elementi' : '') + '</span></div><div class="cells">';
+      html += '<div class="var"><div class="var-head"><b>' + esc(variable.name || T('(senza nome)')) + '</b><span class="vt">' + variable.type + '</span>' +
+        '<span class="vo">' + hex(variable.offset, 4) + (count > 1 ? T(' · {0} elementi', count) : '') + '</span></div><div class="cells">';
       for (var index = 0; index < shown; index++) {
         var value = 0;
         var changed = false;
@@ -1062,12 +1065,12 @@
     var end = $('ctlEnd');
     end.disabled = !(ready && !state.halted) && !flowing;
     $('inputRow').querySelector('.input-label').textContent = flowing && ready && state.waiting
-      ? 'Il programma aspetta un input: dopo l\'invio va avanti fino alla fine'
-      : 'Il programma aspetta un input';
+      ? T('Il programma aspetta un input: dopo l\'invio va avanti fino alla fine')
+      : T('Il programma aspetta un input');
     if (end.classList.contains('playing') !== flowing) {
       end.classList.toggle('playing', flowing);
-      end.innerHTML = '<svg class="ic"><use href="#' + (flowing ? 'i-stop' : 'i-last') + '"/></svg><span>' + (flowing ? 'Ferma' : 'Fine') + '</span>';
-      end.title = flowing ? 'Ferma il programma' : 'Vai alla fine (Fine)';
+      end.innerHTML = '<svg class="ic"><use href="#' + (flowing ? 'i-stop' : 'i-last') + '"/></svg><span>' + (flowing ? T('Ferma') : T('Fine')) + '</span>';
+      end.title = flowing ? T('Ferma il programma') : T('Vai alla fine (Fine)');
     }
     $('ctlPlay').disabled = !forward && !run.playing;
     $('ctlBack').disabled = !(ready && state.canBack);
@@ -1077,7 +1080,7 @@
     $('flowBack').disabled = !(ready && state.canBack);
     var play = $('ctlPlay');
     play.classList.toggle('playing', run.playing);
-    play.innerHTML = '<svg class="ic"><use href="#' + (run.playing ? 'i-pause' : 'i-play') + '"/></svg><span>' + (run.playing ? 'Pausa' : 'Play') + '</span>';
+    play.innerHTML = '<svg class="ic"><use href="#' + (run.playing ? 'i-pause' : 'i-play') + '"/></svg><span>' + (run.playing ? T('Pausa') : 'Play') + '</span>';
   }
 
   $('formatSeg').addEventListener('click', function (event) {
@@ -1116,8 +1119,8 @@
     flow.ok = result.ok;
     if (!result.ok) {
       view.innerHTML = result.errors && result.errors.length
-        ? '<div class="flow-empty"><b>Il diagramma è in pausa</b>Correggi gli errori nel codice e il diagramma si aggiorna da solo.</div>'
-        : '<div class="flow-empty"><b>Nessuna istruzione</b>Scrivi il programma nella scheda Codice.</div>';
+        ? '<div class="flow-empty">' + T('<b>Il diagramma è in pausa</b>Correggi gli errori nel codice e il diagramma si aggiorna da solo.') + '</div>'
+        : '<div class="flow-empty">' + T('<b>Nessuna istruzione</b>Scrivi il programma nella scheda Codice.') + '</div>';
       return;
     }
     var scrollTop = view.scrollTop;
@@ -1208,7 +1211,7 @@
 
   function exportFlow(format) {
     var result = engine.flow(source.value, (store.settings.flowMode === 'asm' ? 1 : 0) | 2);
-    if (!result.ok) { toast('Correggi gli errori prima di esportare il diagramma.'); return; }
+    if (!result.ok) { toast(T('Correggi gli errori prima di esportare il diagramma.')); return; }
     var name = programName() + '-diagramma';
     var svgBlob = new Blob([result.svg], { type: 'image/svg+xml' });
     if (format === 'svg') { downloadBlob(svgBlob, name + '.svg'); return; }
@@ -1225,22 +1228,22 @@
       URL.revokeObjectURL(url);
       canvas.toBlob(function (blob) {
         if (blob) { downloadBlob(blob, name + '.png'); }
-        else { toast('Esportazione PNG non riuscita: prova con SVG.'); }
+        else { toast(T('Esportazione PNG non riuscita: prova con SVG.')); }
       }, 'image/png');
     };
-    image.onerror = function () { URL.revokeObjectURL(url); toast('Esportazione PNG non riuscita: prova con SVG.'); };
+    image.onerror = function () { URL.revokeObjectURL(url); toast(T('Esportazione PNG non riuscita: prova con SVG.')); };
     image.src = url;
   }
 
   $('flowExport').addEventListener('click', function () {
-    openSheet('Esporta il diagramma', function (body) {
-      body.appendChild(el('p', 'muted', 'Il diagramma esce con sfondo bianco, pronto per una presentazione, una verifica o un documento. Il testo è quello scelto: ' +
-        (store.settings.flowMode === 'asm' ? 'istruzioni Assembly.' : 'pseudocodice.')));
+    openSheet(T('Esporta il diagramma'), function (body) {
+      body.appendChild(el('p', 'muted', T('Il diagramma esce con sfondo bianco, pronto per una presentazione, una verifica o un documento. Il testo è quello scelto: ') +
+        (store.settings.flowMode === 'asm' ? T('istruzioni Assembly.') : T('pseudocodice.'))));
       var actions = el('div', 'row-actions');
-      actions.appendChild(button('Immagine PNG', 'primary', function () { closeSheet(); exportFlow('png'); }, 'i-image'));
-      actions.appendChild(button('Disegno SVG', '', function () { closeSheet(); exportFlow('svg'); }, 'i-download'));
+      actions.appendChild(button(T('Immagine PNG'), 'primary', function () { closeSheet(); exportFlow('png'); }, 'i-image'));
+      actions.appendChild(button(T('Disegno SVG'), '', function () { closeSheet(); exportFlow('svg'); }, 'i-download'));
       body.appendChild(actions);
-      body.appendChild(el('p', 'muted', 'SVG resta nitido a qualsiasi dimensione e si apre con Word, Google Documenti, PowerPoint e Inkscape.'));
+      body.appendChild(el('p', 'muted', T('SVG resta nitido a qualsiasi dimensione e si apre con Word, Google Documenti, PowerPoint e Inkscape.')));
     });
   });
 
@@ -1309,16 +1312,16 @@
   }
 
   function showErrors(beforeRun) {
-    openSheet(errors.length ? (beforeRun ? 'Prima correggi gli errori' : 'Errori nel codice') : 'Nessun errore', function (body) {
+    openSheet(errors.length ? (beforeRun ? T('Prima correggi gli errori') : T('Errori nel codice')) : T('Nessun errore'), function (body) {
       if (!errors.length) {
-        body.appendChild(el('p', '', 'Il codice non contiene errori. Premi <b>Esegui</b> per seguirlo un\'istruzione alla volta.'));
-        body.appendChild(button('Esegui', 'primary', function () { closeSheet(); startRun(); }, 'i-play'));
+        body.appendChild(el('p', '', T('Il codice non contiene errori. Premi <b>Esegui</b> per seguirlo un\'istruzione alla volta.')));
+        body.appendChild(button(T('Esegui'), 'primary', function () { closeSheet(); startRun(); }, 'i-play'));
         return;
       }
-      body.appendChild(el('p', 'muted', 'Tocca un errore per andare alla riga da correggere.'));
+      body.appendChild(el('p', 'muted', T('Tocca un errore per andare alla riga da correggere.')));
       var list = el('div', 'list');
       errors.forEach(function (error) {
-        var item = el('button', 'err-item', '<b>Riga ' + error.line + '</b><span>' + esc(error.message) + '</span>');
+        var item = el('button', 'err-item', '<b>' + T('Riga {0}', error.line) + '</b><span>' + esc(error.message) + '</span>');
         item.type = 'button';
         item.addEventListener('click', function () { closeSheet(); goToLine(error.line); });
         list.appendChild(item);
@@ -1331,35 +1334,35 @@
 
   function relativeTime(time) {
     var seconds = (Date.now() - time) / 1000;
-    if (seconds < 60) { return 'adesso'; }
-    if (seconds < 3600) { return Math.floor(seconds / 60) + ' min fa'; }
-    if (seconds < 86400) { return Math.floor(seconds / 3600) + ' ore fa'; }
-    if (seconds < 172800) { return 'ieri'; }
-    return new Date(time).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+    if (seconds < 60) { return T('adesso'); }
+    if (seconds < 3600) { return T('{0} min fa', Math.floor(seconds / 60)); }
+    if (seconds < 86400) { return T('{0} ore fa', Math.floor(seconds / 3600)); }
+    if (seconds < 172800) { return T('ieri'); }
+    return new Date(time).toLocaleDateString(I18N.lang === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'short' });
   }
 
   function showFiles() {
-    openSheet('I miei programmi', function (body) {
-      body.appendChild(el('p', 'muted', 'Salvati in questo browser, anche senza connessione. Per tenerli al sicuro scarica il file .asm.'));
+    openSheet(T('I miei programmi'), function (body) {
+      body.appendChild(el('p', 'muted', T('Salvati in questo browser, anche senza connessione. Per tenerli al sicuro scarica il file .asm.')));
       var list = el('div', 'list');
       store.programs.slice().sort(function (a, b) { return b.updated - a.updated; }).forEach(function (program) {
         var item = el('div', 'list-item' + (program.id === store.currentId ? ' active' : ''));
         var lines = program.source.split('\n').length;
-        var main = el('button', 'li-main', '<span class="li-title">' + esc(program.name) + '</span><span class="li-sub">' + lines + ' righe · ' + relativeTime(program.updated) + '</span>');
+        var main = el('button', 'li-main', '<span class="li-title">' + esc(program.name) + '</span><span class="li-sub">' + T('{0} righe', lines) + ' · ' + relativeTime(program.updated) + '</span>');
         main.type = 'button';
         main.style.textAlign = 'left';
         main.addEventListener('click', function () { closeSheet(); if (program.id !== store.currentId) { openProgram(program); } });
         var rename = el('button', 'icon-btn', '<svg class="ic"><use href="#i-edit"/></svg>');
         rename.type = 'button';
-        rename.title = 'Rinomina';
+        rename.title = T('Rinomina');
         rename.addEventListener('click', function () { renameProgram(program); });
         var remove = el('button', 'icon-btn', '<svg class="ic"><use href="#i-trash"/></svg>');
         remove.type = 'button';
-        remove.title = 'Elimina';
+        remove.title = T('Elimina');
         remove.addEventListener('click', function () {
           if (remove.getAttribute('data-confirm') !== '1') {
             remove.setAttribute('data-confirm', '1');
-            remove.innerHTML = '<span style="color:var(--err);font-weight:600;font-size:13px">Elimina?</span>';
+            remove.innerHTML = '<span style="color:var(--err);font-weight:600;font-size:13px">' + T('Elimina?') + '</span>';
             setTimeout(function () { if (remove.isConnected) { remove.removeAttribute('data-confirm'); remove.innerHTML = '<svg class="ic"><use href="#i-trash"/></svg>'; } }, 3000);
             return;
           }
@@ -1373,16 +1376,16 @@
       });
       body.appendChild(list);
       var actions = el('div', 'row-actions');
-      actions.appendChild(button('Nuovo programma', 'primary', function () { closeSheet(); createProgram('programma.asm', G.template); toast('Nuovo programma creato'); }, 'i-plus'));
-      actions.appendChild(button('Apri file .asm', '', function () { $('fileInput').click(); }, 'i-upload'));
-      actions.appendChild(button('Scarica .asm', '', function () { downloadCurrent(); }, 'i-download'));
+      actions.appendChild(button(T('Nuovo programma'), 'primary', function () { closeSheet(); createProgram('programma.asm', G.template); toast(T('Nuovo programma creato')); }, 'i-plus'));
+      actions.appendChild(button(T('Apri file .asm'), '', function () { $('fileInput').click(); }, 'i-upload'));
+      actions.appendChild(button(T('Scarica .asm'), '', function () { downloadCurrent(); }, 'i-download'));
       body.appendChild(actions);
     });
   }
 
   function renameProgram(program) {
-    openSheet('Rinomina', function (body) {
-      var field = el('div', 'field', '<label for="renameField">Nome del file</label><input id="renameField" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">');
+    openSheet(T('Rinomina'), function (body) {
+      var field = el('div', 'field', '<label for="renameField">' + T('Nome del file') + '</label><input id="renameField" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">');
       body.appendChild(field);
       var input = field.querySelector('input');
       input.value = program.name;
@@ -1397,8 +1400,8 @@
         showFiles();
       };
       input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { save(); } });
-      actions.appendChild(button('Salva', 'primary', save, 'i-check'));
-      actions.appendChild(button('Annulla', '', showFiles));
+      actions.appendChild(button(T('Salva'), 'primary', save, 'i-check'));
+      actions.appendChild(button(T('Annulla'), '', showFiles));
       body.appendChild(actions);
       setTimeout(function () { input.focus(); input.setSelectionRange(0, input.value.replace(/\.asm$/i, '').length); }, 50);
     });
@@ -1411,7 +1414,7 @@
       else { createProgram('programma.asm', G.template); }
     }
     saveSoon();
-    toast(program.name + ' eliminato');
+    toast(T('{0} eliminato', program.name));
   }
 
   function downloadCurrent() {
@@ -1434,7 +1437,7 @@
       var text = String(reader.result).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
       closeSheet();
       createProgram(file.name, text);
-      toast(file.name + ' aperto');
+      toast(T('{0} aperto', file.name));
     };
     reader.readAsText(file);
     this.value = '';
@@ -1464,14 +1467,14 @@
   }
 
   function showExamples() {
-    openSheet('Esempi commentati', function (body) {
-      body.appendChild(el('p', 'muted', 'Programmi pronti, dal più semplice al più completo. Aprili, eseguili passo passo e modificali.'));
+    openSheet(T('Esempi commentati'), function (body) {
+      body.appendChild(el('p', 'muted', T('Programmi pronti, dal più semplice al più completo. Aprili, eseguili passo passo e modificali.')));
       var list = el('div', 'list');
       examples.forEach(function (example, index) {
         var info = exampleInfo(example);
         var item = el('button', 'list-item', '<span class="li-num">' + String(index + 1).padStart(2, '0') + '</span><span class="li-main"><span class="li-title">' + esc(info.title) + '</span><span class="li-sub">' + esc(info.description) + '</span></span>');
         item.type = 'button';
-        item.addEventListener('click', function () { closeSheet(); openExample(example); toast('Esempio aperto: premi Esegui'); });
+        item.addEventListener('click', function () { closeSheet(); openExample(example); toast(T('Esempio aperto: premi Esegui')); });
         list.appendChild(item);
       });
       body.appendChild(list);
@@ -1520,41 +1523,41 @@
     var name = program ? program.name : 'programma.asm';
     encodeProgram(source.value).then(function (code) {
       var url = shareBaseUrl() + SHARE_PREFIX + code + '&n=' + encodeURIComponent(name);
-      openSheet('Condividi il programma', function (body) {
-        body.appendChild(el('p', 'muted', 'Chi apre il link vede questo programma nel suo TASM2 Web. Ideale in classe: proietta il codice QR e la classe lo inquadra.'));
+      openSheet(T('Condividi il programma'), function (body) {
+        body.appendChild(el('p', 'muted', T('Chi apre il link vede questo programma nel suo TASM2 Web. Ideale in classe: proietta il codice QR e la classe lo inquadra.')));
         if (url.length <= MAX_QR_LENGTH) {
           var box = el('div', 'qr-box', qrSvg(url));
           body.appendChild(box);
         } else {
-          body.appendChild(el('p', 'muted', 'Il programma è troppo lungo per un codice QR: condividi il link oppure il file .asm.'));
+          body.appendChild(el('p', 'muted', T('Il programma è troppo lungo per un codice QR: condividi il link oppure il file .asm.')));
         }
         var field = el('div', 'field', '<label for="shareField">Link</label><input id="shareField" type="url" readonly>');
         field.querySelector('input').value = url;
         body.appendChild(field);
         var actions = el('div', 'row-actions');
-        actions.appendChild(button('Copia link', 'primary', function () { copyText(url, field.querySelector('input')); }, 'i-copy'));
+        actions.appendChild(button(T('Copia link'), 'primary', function () { copyText(url, field.querySelector('input')); }, 'i-copy'));
         if (navigator.share) {
-          actions.appendChild(button('Invia…', '', function () {
-            navigator.share({ title: name + ' · TASM2', text: 'Programma Assembly 8086: ' + name, url: url }).catch(function () {});
+          actions.appendChild(button(T('Invia…'), '', function () {
+            navigator.share({ title: name + ' · TASM2', text: T('Programma Assembly 8086: {0}', name), url: url }).catch(function () {});
           }, 'i-share'));
         }
         if (url.length <= MAX_QR_LENGTH) {
-          actions.appendChild(button('QR a tutto schermo', '', function () { closeSheet(); showQrFull(url); }, 'i-qr'));
+          actions.appendChild(button(T('QR a tutto schermo'), '', function () { closeSheet(); showQrFull(url); }, 'i-qr'));
         }
-        actions.appendChild(button('Scarica .asm', '', downloadCurrent, 'i-download'));
+        actions.appendChild(button(T('Scarica .asm'), '', downloadCurrent, 'i-download'));
         body.appendChild(actions);
       });
-    }).catch(function () { toast('Impossibile creare il link in questo browser.'); });
+    }).catch(function () { toast(T('Impossibile creare il link in questo browser.')); });
   }
   $('shareBtn').addEventListener('click', showShare);
 
   function copyText(text, input) {
-    var done = function () { toast('Link copiato'); };
+    var done = function () { toast(T('Link copiato')); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { input.select(); toast('Seleziona e copia il link'); });
+      navigator.clipboard.writeText(text).then(done, function () { input.select(); toast(T('Seleziona e copia il link')); });
     } else {
       input.select();
-      try { document.execCommand('copy'); done(); } catch (error) { toast('Seleziona e copia il link'); }
+      try { document.execCommand('copy'); done(); } catch (error) { toast(T('Seleziona e copia il link')); }
     }
   }
 
@@ -1572,11 +1575,11 @@
     var example = examples.filter(function (e) { return e.file.replace(/\.asm$/i, '') === wanted; })[0];
     try { history.replaceState(null, '', shareBaseUrl()); } catch (error) { /* ignore */ }
     if (!example) {
-      toast('Esempio non trovato: ' + wanted);
+      toast(T('Esempio non trovato: {0}', wanted));
       return Promise.resolve(false);
     }
     openExample(example);
-    toast('Esempio aperto: premi Esegui, poi Fine');
+    toast(T('Esempio aperto: premi Esegui, poi Fine'));
     return Promise.resolve(true);
   }
 
@@ -1591,10 +1594,10 @@
       if (existing) { openProgram(existing); }
       else { createProgram(name, text); }
       try { history.replaceState(null, '', shareBaseUrl()); } catch (error) { /* ignore */ }
-      toast('Programma aperto dal link: ' + name);
+      toast(T('Programma aperto dal link: {0}', name));
       return true;
     }).catch(function () {
-      toast('Il link del programma non è valido.');
+      toast(T('Il link del programma non è valido.'));
       return false;
     });
   }
@@ -1617,10 +1620,10 @@
   window.addEventListener('beforeinstallprompt', function (event) { event.preventDefault(); installPrompt = event; });
 
   function showMenu() {
-    openSheet('Impostazioni', function (body) {
-      var theme = el('div', 'setting-row', '<span>Tema</span>');
+    openSheet(T('Impostazioni'), function (body) {
+      var theme = el('div', 'setting-row', '<span>' + T('Tema') + '</span>');
       var seg = el('div', 'seg');
-      [['auto', 'Automatico'], ['light', 'Chiaro'], ['dark', 'Scuro']].forEach(function (option) {
+      [['auto', T('Automatico')], ['light', T('Chiaro')], ['dark', T('Scuro')]].forEach(function (option) {
         var b = el('button', '', option[1]);
         b.type = 'button';
         b.setAttribute('aria-checked', String(store.settings.theme === option[0]));
@@ -1634,7 +1637,7 @@
       theme.appendChild(seg);
       body.appendChild(theme);
 
-      var sizeRow = el('div', 'setting-row', '<span>Testo del codice</span>');
+      var sizeRow = el('div', 'setting-row', '<span>' + T('Testo del codice') + '</span>');
       var sizeSeg = el('div', 'seg');
       var current = function () { return store.settings.fontSize || parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--code-size')) || 15; };
       var label = el('button', '', current() + ' px');
@@ -1653,11 +1656,11 @@
       sizeSeg.appendChild(minus); sizeSeg.appendChild(label); sizeSeg.appendChild(plus);
       sizeRow.appendChild(sizeSeg);
       body.appendChild(sizeRow);
-      body.appendChild(el('p', 'muted', 'Per la LIM o il proiettore prova 22–26 px.'));
+      body.appendChild(el('p', 'muted', T('Per la LIM o il proiettore prova 22–26 px.')));
 
-      var wrapRow = el('div', 'setting-row', '<span>A capo automatico</span>');
+      var wrapRow = el('div', 'setting-row', '<span>' + T('A capo automatico') + '</span>');
       var wrapSeg = el('div', 'seg');
-      [['auto', 'Automatico'], ['on', 'Sì'], ['off', 'No']].forEach(function (option) {
+      [['auto', T('Automatico')], ['on', T('Sì')], ['off', T('No')]].forEach(function (option) {
         var b = el('button', '', option[1]);
         b.type = 'button';
         b.setAttribute('aria-checked', String(store.settings.wrap === option[0]));
@@ -1671,32 +1674,51 @@
       wrapRow.appendChild(wrapSeg);
       body.appendChild(wrapRow);
 
-      var speed = el('div', 'field', '<label for="speedField">Velocità di Play: <span id="speedValue"></span></label><input id="speedField" type="range" min="1" max="30" step="1">');
+      var speed = el('div', 'field', '<label for="speedField">' + T('Velocità di Play:') + ' <span id="speedValue"></span></label><input id="speedField" type="range" min="1" max="30" step="1">');
       var range = speed.querySelector('input');
       range.value = store.settings.speed;
-      speed.querySelector('#speedValue').textContent = store.settings.speed + ' istruzioni al secondo';
+      speed.querySelector('#speedValue').textContent = T('{0} istruzioni al secondo', store.settings.speed);
       range.addEventListener('input', function () {
         store.settings.speed = Number(range.value);
-        speed.querySelector('#speedValue').textContent = range.value + ' istruzioni al secondo';
+        speed.querySelector('#speedValue').textContent = T('{0} istruzioni al secondo', range.value);
         saveSoon();
         if (run.playing) { stopPlaying(); togglePlay(); }
       });
       body.appendChild(speed);
 
+      var langRow = el('div', 'setting-row', '<span>Lingua · Language</span>');
+      var langSeg = el('div', 'seg');
+      [['it', 'Italiano'], ['en', 'English']].forEach(function (option) {
+        var b = el('button', '', option[1]);
+        b.type = 'button';
+        b.setAttribute('aria-checked', String(I18N.lang === option[0]));
+        b.addEventListener('click', function () {
+          if (option[0] === I18N.lang) { return; }
+          try { localStorage.setItem('ms-lang', option[0]); } catch (error) { /* ignore */ }
+          saveNow();
+          var url = new URL(location.href);
+          if (url.searchParams.has('lang')) { url.searchParams.delete('lang'); location.replace(url.href); } else { location.reload(); }
+        });
+        langSeg.appendChild(b);
+      });
+      langRow.appendChild(langSeg);
+      body.appendChild(langRow);
+      body.appendChild(el('p', 'muted', T('Cambia la lingua dei menu e della guida. I messaggi del simulatore (errori, spiegazioni delle istruzioni, esempi) sono in italiano.')));
+
       var links = el('div', 'row-actions');
       if (installPrompt) {
-        links.appendChild(button('Installa l\'app', 'primary', function () {
+        links.appendChild(button(T('Installa l\'app'), 'primary', function () {
           installPrompt.prompt();
           installPrompt.userChoice.finally(function () { installPrompt = null; closeSheet(); });
         }, 'i-download'));
       }
-      links.appendChild(button('Guida', '', function () { closeSheet(); setTab('guide'); }, 'i-book'));
-      var site = el('a', 'btn', '<svg class="ic"><use href="#i-home"/></svg><span>Sito e download</span>');
+      links.appendChild(button(T('Guida'), '', function () { closeSheet(); setTab('guide'); }, 'i-book'));
+      var site = el('a', 'btn', '<svg class="ic"><use href="#i-home"/></svg><span>' + T('Sito e download') + '</span>');
       site.href = location.protocol === 'file:' ? SITE_URL + '#scarica' : '../#scarica';
       links.appendChild(site);
       body.appendChild(links);
 
-      body.appendChild(el('div', 'about', '<img src="icons/icon-192.png" alt="" width="44" height="44"><div><b>TASM2 Web ' + esc(engine ? engine.version : '') + '</b><br><span class="muted">Stesso motore dell\'IDE per computer. Progetto di Earl Denver Balitaan Manalili e Davide Scozzi, IIS Pacinotti-Archimede di Roma.</span></div>'));
+      body.appendChild(el('div', 'about', '<img src="icons/icon-192.png" alt="" width="44" height="44"><div><b>TASM2 Web ' + esc(engine ? engine.version : '') + '</b><br><span class="muted">' + T('Stesso motore dell\'IDE per computer. Progetto di Earl Denver Balitaan Manalili e Davide Scozzi, IIS Pacinotti-Archimede di Roma.') + '</span></div>'));
     });
   }
   $('menuBtn').addEventListener('click', showMenu);
@@ -1714,26 +1736,26 @@
 
   function buildGuide() {
     var html = '';
-    html += section('Come si usa', '', [
-      '<p><b>Codice</b>: scrivi il programma. Gli errori compaiono subito, in italiano, con la riga da correggere. Tocca una parola per leggerne la spiegazione.</p>',
-      '<p>Sul telefono, sopra la tastiera trovi i tasti che servono di più: virgola, parentesi, registri e i suggerimenti per completare le istruzioni.</p>',
-      '<p><b>Esegui</b>: il programma parte dalla prima istruzione. Usa <b>Avanti</b> e <b>Indietro</b> per muoverti un passo alla volta, <b>Play</b> per l\'esecuzione automatica. Tocca una riga del codice per eseguire fino a lì.</p>',
-      '<p><b>Condividi</b> crea un link e un codice QR: in classe basta proiettarlo perché tutti aprano lo stesso programma.</p>',
-      '<p>I programmi restano salvati in questo browser. TASM2 Web funziona anche offline e si può installare come app dal menu del browser.</p>'
+    html += section(T('Come si usa'), '', [
+      T('<p><b>Codice</b>: scrivi il programma. Gli errori compaiono subito, in italiano, con la riga da correggere. Tocca una parola per leggerne la spiegazione.</p>'),
+      T('<p>Sul telefono, sopra la tastiera trovi i tasti che servono di più: virgola, parentesi, registri e i suggerimenti per completare le istruzioni.</p>'),
+      T('<p><b>Esegui</b>: il programma parte dalla prima istruzione. Usa <b>Avanti</b> e <b>Indietro</b> per muoverti un passo alla volta, <b>Play</b> per l\'esecuzione automatica. Tocca una riga del codice per eseguire fino a lì.</p>'),
+      T('<p><b>Condividi</b> crea un link e un codice QR: in classe basta proiettarlo perché tutti aprano lo stesso programma.</p>'),
+      T('<p>I programmi restano salvati in questo browser. TASM2 Web funziona anche offline e si può installare come app dal menu del browser.</p>')
     ].join(''), true);
-    html += section('Struttura di un programma', '', '<p>Ogni programma ha tre parti: lo stack, i dati (.DATA) e il codice (.CODE). Il codice inizia con l\'etichetta indicata in END e deve terminare con il servizio 4Ch di INT 21h.</p><pre class="code">' + colorize(G.template.trim()) + '</pre><div class="row-actions"><button type="button" class="btn primary" id="useTemplate"><svg class="ic"><use href="#i-plus"/></svg><span>Usa come nuovo programma</span></button></div>');
+    html += section(T('Struttura di un programma'), '', '<p>' + T('Ogni programma ha tre parti: lo stack, i dati (.DATA) e il codice (.CODE). Il codice inizia con l\'etichetta indicata in END e deve terminare con il servizio 4Ch di INT 21h.') + '</p><pre class="code">' + colorize(G.template.trim()) + '</pre><div class="row-actions"><button type="button" class="btn primary" id="useTemplate"><svg class="ic"><use href="#i-plus"/></svg><span>' + T('Usa come nuovo programma') + '</span></button></div>');
     var registerRows = G.registers.map(function (name) { var d = lookup(name); return [name, d.note || '']; });
-    html += section('Registri', G.registers.length, '<p>L\'8086 ha 14 registri da 16 bit. AX, BX, CX e DX si possono usare anche a metà: AH è la parte alta (8 bit) di AX, AL la parte bassa.</p>' + deflist(registerRows, true));
-    html += section('Flag', G.flags.length - 1, '<p>I flag sono bit che descrivono il risultato dell\'ultima operazione. I salti condizionati (JE, JG, JA…) li leggono per decidere se saltare.</p>' +
+    html += section(T('Registri'), G.registers.length, T('<p>L\'8086 ha 14 registri da 16 bit. AX, BX, CX e DX si possono usare anche a metà: AH è la parte alta (8 bit) di AX, AL la parte bassa.</p>') + deflist(registerRows, true));
+    html += section(T('Flag'), G.flags.length - 1, T('<p>I flag sono bit che descrivono il risultato dell\'ultima operazione. I salti condizionati (JE, JG, JA…) li leggono per decidere se saltare.</p>') +
       deflist(G.flags.slice(0, 8).map(function (f) { return [f[1] + ' (' + f[2] + ')', f[3]]; })) +
-      '<p>Con segno o senza? Dopo CMP usa JG/JL/JGE/JLE per numeri con segno e JA/JB/JAE/JBE per numeri senza segno.</p>');
-    html += section('Modi di indirizzamento', '', '<p>Un operando può essere un valore, un registro o una posizione di memoria. Per la memoria si possono usare solo BX, BP, SI e DI, al massimo un registro base (BX o BP) più uno indice (SI o DI).</p>' + deflist(G.addressing, true));
-    html += section('Tipi di dato', '', '<p>Le variabili si dichiarano nel segmento .DATA con una direttiva di tipo. Un valore che supera l\'intervallo del tipo viene segnalato come errore di overflow.</p>' +
-      deflist(G.dataTypes.map(function (t) { return [t[0], t[1] + ' Es. ' + t[2]]; })));
-    html += section('Macro', '', '<p>Una macro è un blocco di codice riusabile, espanso testualmente a ogni chiamata. I parametri sono posizionali e sostituiti come parole intere; le macro possono essere annidate fino a 50 livelli.</p><pre class="code">' + colorize(G.macroExample) + '</pre>');
-    html += section('Servizi INT 21h (DOS)', G.dos.length, '<p>Prima di INT 21h si mette in AH il numero del servizio.</p>' + deflist(G.dos) + '<pre class="code">' + colorize(G.dosExample) + '</pre>');
-    html += section('Procedure e stack', '', '<p>Lo stack è una pila: PUSH mette una word in cima e diminuisce SP di 2, POP la toglie e aumenta SP di 2. L\'ultimo valore messo è il primo a uscire, quindi le POP vanno in ordine inverso alle PUSH.</p><p>CALL salva sullo stack l\'indirizzo di ritorno e salta alla procedura; RET lo riprende. I parametri si passano con PUSH e si leggono con [BP+4], [BP+6]…</p><pre class="code">' + colorize(G.procedureExample) + '</pre>');
-    html += section('Errori comuni', G.mistakes.length, deflist(G.mistakes, false));
+      T('<p>Con segno o senza? Dopo CMP usa JG/JL/JGE/JLE per numeri con segno e JA/JB/JAE/JBE per numeri senza segno.</p>'));
+    html += section(T('Modi di indirizzamento'), '', T('<p>Un operando può essere un valore, un registro o una posizione di memoria. Per la memoria si possono usare solo BX, BP, SI e DI, al massimo un registro base (BX o BP) più uno indice (SI o DI).</p>') + deflist(G.addressing, true));
+    html += section(T('Tipi di dato'), '', T('<p>Le variabili si dichiarano nel segmento .DATA con una direttiva di tipo. Un valore che supera l\'intervallo del tipo viene segnalato come errore di overflow.</p>') +
+      deflist(G.dataTypes.map(function (t) { return [t[0], t[1] + T(' Es. ') + t[2]]; })));
+    html += section(T('Macro'), '', '<p>' + T('Una macro è un blocco di codice riusabile, espanso testualmente a ogni chiamata. I parametri sono posizionali e sostituiti come parole intere; le macro possono essere annidate fino a 50 livelli.') + '</p><pre class="code">' + colorize(G.macroExample) + '</pre>');
+    html += section(T('Servizi INT 21h (DOS)'), G.dos.length, T('<p>Prima di INT 21h si mette in AH il numero del servizio.</p>') + deflist(G.dos) + '<pre class="code">' + colorize(G.dosExample) + '</pre>');
+    html += section(T('Procedure e stack'), '', '<p>' + T('Lo stack è una pila: PUSH mette una word in cima e diminuisce SP di 2, POP la toglie e aumenta SP di 2. L\'ultimo valore messo è il primo a uscire, quindi le POP vanno in ordine inverso alle PUSH.') + '</p><p>' + T('CALL salva sullo stack l\'indirizzo di ritorno e salta alla procedura; RET lo riprende. I parametri si passano con PUSH e si leggono con [BP+4], [BP+6]…') + '</p><pre class="code">' + colorize(G.procedureExample) + '</pre>');
+    html += section(T('Errori comuni'), G.mistakes.length, deflist(G.mistakes, false));
 
     var categories = [];
     var byCategory = Object.create(null);
@@ -1741,16 +1763,16 @@
       if (!byCategory[doc.category]) { byCategory[doc.category] = []; categories.push(doc.category); }
       byCategory[doc.category].push(doc);
     });
-    var reference = '<p>Tutte le istruzioni supportate, divise per argomento. Non supportate: ' + G.unsupported + '.</p>';
+    var reference = '<p>' + T('Tutte le istruzioni supportate, divise per argomento. Non supportate: {0}.', G.unsupported) + '</p>';
     categories.forEach(function (category) {
       var items = byCategory[category].map(function (doc) {
         return '<details class="op-item"><summary><code>' + esc(doc.mnemonic) + '</code><span>' + esc(doc.description) + '</span></summary>' + docHtml({ kind: 'opcode', doc: doc, word: doc.mnemonic }) + '</details>';
       }).join('');
       reference += '<details class="cat"><summary>' + esc(category) + ' <span class="count">' + byCategory[category].length + '</span></summary><div class="gbody">' + items + '</div></details>';
     });
-    html += section('Riferimento istruzioni', opcodeDocs.length, reference);
+    html += section(T('Riferimento istruzioni'), opcodeDocs.length, reference);
     $('guide').innerHTML = html;
-    $('useTemplate').addEventListener('click', function () { createProgram('programma.asm', G.template); setTab('code'); toast('Nuovo programma creato dal modello'); });
+    $('useTemplate').addEventListener('click', function () { createProgram('programma.asm', G.template); setTab('code'); toast(T('Nuovo programma creato dal modello')); });
   }
 
   $('guideSearch').addEventListener('input', function () {
@@ -1773,7 +1795,7 @@
         return '<button type="button" class="list-item" data-doc="' + esc(doc.mnemonic) + '"><span class="li-main"><span class="li-title">' + esc(doc.signature) + '</span><span class="li-sub">' + esc(doc.description) + '</span></span></button>';
       }).join('') + '</div>';
     }
-    if (!html) { html = '<p class="muted">Nessun risultato per "' + esc(query) + '".</p>'; }
+    if (!html) { html = '<p class="muted">' + T('Nessun risultato per "{0}".', esc(query)) + '</p>'; }
     results.innerHTML = html;
     results.hidden = false;
   });
@@ -1866,7 +1888,7 @@
       setTimeout(function () { $('loading').hidden = true; }, 300);
       measure();
     }).catch(function (error) {
-      $('loading').querySelector('span').textContent = 'Impossibile avviare il simulatore: ' + (error && error.message ? error.message : error);
+      $('loading').querySelector('span').textContent = T('Impossibile avviare il simulatore: {0}', error && error.message ? error.message : error);
     });
 
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
@@ -1874,7 +1896,7 @@
       // reload brings the new one.
       var hadWorker = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', function () {
-        if (hadWorker) { toast('C\'è una versione nuova di TASM2 Web: ricarica la pagina per usarla.'); }
+        if (hadWorker) { toast(T('C\'è una versione nuova di TASM2 Web: ricarica la pagina per usarla.')); }
       });
       navigator.serviceWorker.register('sw.js').catch(function () { /* offline mode not available */ });
     }
