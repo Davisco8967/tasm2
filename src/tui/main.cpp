@@ -25,6 +25,8 @@ namespace
         ExecutionContext ctx;
         ValueEncoding encoding;
         bool playing;
+        // 'e' was pressed: after the next input the program keeps running.
+        bool runToEnd;
         std::string inputText;
         std::string fileName;
     };
@@ -371,6 +373,7 @@ int main(int argc, char **argv)
     Executor::init(debugger.ctx, result);
     debugger.encoding = ENC_HEX;
     debugger.playing = false;
+    debugger.runToEnd = false;
     size_t slash = path.find_last_of("/\\");
     debugger.fileName = path;
     if (slash != std::string::npos)
@@ -387,6 +390,10 @@ int main(int argc, char **argv)
         Executor::provideInput(debugger.ctx, debugger.inputText);
         debugger.inputText.clear();
         Executor::step(debugger.ctx);
+        if (debugger.runToEnd)
+        {
+            Executor::run(debugger.ctx, Executor::DEFAULT_MAX_STEPS);
+        }
     };
     ftxui::Component inputBox = ftxui::Input(&debugger.inputText, "scrivi qui", inputOption);
 
@@ -428,29 +435,34 @@ int main(int argc, char **argv)
         if (event == ftxui::Event::ArrowRight || event == ftxui::Event::Character('n'))
         {
             Executor::step(debugger.ctx);
+            debugger.runToEnd = false;
             return true;
         }
         if (event == ftxui::Event::ArrowLeft || event == ftxui::Event::Character('b'))
         {
             Executor::stepBack(debugger.ctx);
             debugger.playing = false;
+            debugger.runToEnd = false;
             return true;
         }
         if (event == ftxui::Event::Character(' '))
         {
             debugger.playing = (debugger.playing == false);
+            debugger.runToEnd = false;
             return true;
         }
         if (event == ftxui::Event::Character('e'))
         {
             Executor::run(debugger.ctx, Executor::DEFAULT_MAX_STEPS);
             debugger.playing = false;
+            debugger.runToEnd = true;
             return true;
         }
         if (event == ftxui::Event::Character('r'))
         {
             Executor::reset(debugger.ctx);
             debugger.playing = false;
+            debugger.runToEnd = false;
             return true;
         }
         if (event == ftxui::Event::Character('f'))

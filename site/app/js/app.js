@@ -32,7 +32,8 @@
   var errorsByLine = Object.create(null);
   var run = {
     active: false, stale: false, ops: Object.create(null), lines: [], execLines: Object.create(null),
-    state: null, prev: null, playing: false, timer: null, target: -1, traceBuilt: false
+    state: null, prev: null, playing: false, timer: null, target: -1, traceBuilt: false,
+    flowing: false, flowTimer: null, flowSteps: 0, flowChunk: 5000
   };
 
   /* ---------------- Storage ---------------- */
@@ -598,6 +599,7 @@
   }
 
   function step() {
+    stopFlow();
     if (!canStep()) { return; }
     apply(engine.step());
   }
@@ -611,10 +613,51 @@
     stopPlaying();
     apply(engine.reset());
   }
+  /* "Fine" runs the program in slices: the page stays responsive, the console
+     fills up while the program works and the button becomes "Ferma". When the
+     program asks for input it goes on by itself after the answer. */
+  var FLOW_LIMIT = 5000000;
+  var NO_LINE = -2;
   function runToEnd() {
+    if (run.flowing) { stopFlow(); return; }
     if (!canStep()) { return; }
     stopPlaying();
-    apply(engine.run(0));
+    run.flowing = true;
+    run.flowSteps = 0;
+    runSlice();
+  }
+  function runSlice() {
+    run.flowTimer = null;
+    if (!run.flowing) { return; }
+    if (!canStep()) {
+      if (!run.state || !run.state.waiting) { stopFlow(); }
+      return;
+    }
+    var before = run.state.steps;
+    var started = Date.now();
+    var state = engine.runToLine(NO_LINE, run.flowChunk);
+    // About 100 ms of work per slice, whatever the speed of the device:
+    // drawing the panels afterwards takes far less.
+    var took = Math.max(1, Date.now() - started);
+    run.flowChunk = Math.max(1000, Math.min(500000, Math.round(run.flowChunk * Math.min(4, 100 / took))));
+    apply(state);
+    run.flowSteps += run.state.steps - before;
+    if (run.state.halted || run.state.waiting) { renderControls(); return; }
+    if (run.flowSteps >= FLOW_LIMIT) {
+      stopFlow();
+      toast('Fermato dopo ' + (FLOW_LIMIT / 1000000) + ' milioni di istruzioni: forse è un ciclo infinito. Premi Fine per continuare.');
+      return;
+    }
+    run.flowTimer = setTimeout(runSlice, 0);
+    renderControls();
+  }
+  function stopFlow() {
+    if (run.flowTimer) { clearTimeout(run.flowTimer); }
+    run.flowTimer = null;
+    if (run.flowing) {
+      run.flowing = false;
+      renderControls();
+    }
   }
   function runToLine(lineNumber) {
     if (!canStep()) { return; }
@@ -643,6 +686,7 @@
     renderControls();
   }
   function stopPlaying() {
+    stopFlow();
     if (run.timer) { clearInterval(run.timer); }
     run.timer = null;
     if (run.playing) {
@@ -931,6 +975,10 @@
     var text = field.value;
     field.value = '';
     apply(engine.input(text));
+    if (run.flowing && !run.state.halted && !run.state.waiting) {
+      run.flowSteps = 0;
+      runSlice();
+    }
     if (run.state.waiting) { field.focus({ preventScroll: true }); }
   });
 
@@ -999,7 +1047,14 @@
     var ready = run.active && !run.stale && state;
     var forward = ready && !state.halted && !state.waiting;
     $('ctlStep').disabled = !forward;
-    $('ctlEnd').disabled = !forward;
+    var flowing = run.flowing && !!run.flowTimer;
+    var end = $('ctlEnd');
+    end.disabled = !forward && !flowing;
+    if (end.classList.contains('playing') !== flowing) {
+      end.classList.toggle('playing', flowing);
+      end.innerHTML = '<svg class="ic"><use href="#' + (flowing ? 'i-stop' : 'i-last') + '"/></svg><span>' + (flowing ? 'Ferma' : 'Fine') + '</span>';
+      end.title = flowing ? 'Ferma il programma' : 'Vai alla fine (Fine)';
+    }
     $('ctlPlay').disabled = !forward && !run.playing;
     $('ctlBack').disabled = !(ready && state.canBack);
     $('ctlReset').disabled = !(ready && state.canBack);
@@ -1496,8 +1551,24 @@
   }
   $('qrFullClose').addEventListener('click', function () { $('qrFull').hidden = true; });
 
+  // app/#esempio=11_basic opens one of the built-in examples (links from the site).
+  var EXAMPLE_PREFIX = '#esempio=';
+  function openExampleFromHash(hash) {
+    var wanted = decodeURIComponent(hash.slice(EXAMPLE_PREFIX.length)).replace(/\.asm$/i, '');
+    var example = examples.filter(function (e) { return e.file.replace(/\.asm$/i, '') === wanted; })[0];
+    try { history.replaceState(null, '', shareBaseUrl()); } catch (error) { /* ignore */ }
+    if (!example) {
+      toast('Esempio non trovato: ' + wanted);
+      return Promise.resolve(false);
+    }
+    openExample(example);
+    toast('Esempio aperto: premi Esegui, poi Fine');
+    return Promise.resolve(true);
+  }
+
   function openFromHash() {
     var hash = location.hash;
+    if (hash.indexOf(EXAMPLE_PREFIX) === 0) { return openExampleFromHash(hash); }
     if (hash.indexOf(SHARE_PREFIX) !== 0) { return Promise.resolve(false); }
     var parts = hash.slice(SHARE_PREFIX.length).split('&n=');
     var name = parts[1] ? decodeURIComponent(parts[1]) : 'condiviso.asm';

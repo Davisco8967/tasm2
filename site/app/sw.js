@@ -1,7 +1,7 @@
 /* TASM2 Web offline support: the whole app is cached on first visit, so it
    keeps working in class even when the Wi-Fi does not. Files are served from
    the cache and refreshed in the background (stale-while-revalidate). */
-var CACHE = 'tasm2-web-v3';
+var CACHE = 'tasm2-web-v4';
 var FILES = [
   './',
   'index.html',

@@ -23,6 +23,7 @@ void initAppState(AppState &state)
     state.autoPlaySpeed = 2.0f;
     state.isPlaying = false;
     state.playAccumulator = 0.0f;
+    state.runToEnd = false;
     state.executorNeedsInit = false;
     state.splitMainRegisters = false;
     state.themeMode = THEME_DARK;

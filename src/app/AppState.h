@@ -54,6 +54,8 @@ struct AppState
     float autoPlaySpeed;
     bool isPlaying;
     float playAccumulator;
+    // "Vai alla Fine" was pressed: after the next input the program keeps running.
+    bool runToEnd;
     bool executorNeedsInit;
     bool splitMainRegisters;
     ThemeMode themeMode;

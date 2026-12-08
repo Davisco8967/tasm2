@@ -55,6 +55,7 @@ void Shortcuts::handle(AppState &state)
             {
                 Executor::step(state.execCtx);
                 state.playAccumulator = 0.0f;
+                state.runToEnd = false;
             }
         }
         if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow))
@@ -64,6 +65,7 @@ void Shortcuts::handle(AppState &state)
                 Executor::stepBack(state.execCtx);
                 state.isPlaying = false;
                 state.playAccumulator = 0.0f;
+                state.runToEnd = false;
             }
         }
         if (ImGui::IsKeyPressed(ImGuiKey_Space))
@@ -71,6 +73,7 @@ void Shortcuts::handle(AppState &state)
             if (Executor::current(state.execCtx).halted == false && Executor::current(state.execCtx).waitingForInput == false)
             {
                 state.isPlaying = (state.isPlaying == false);
+                state.runToEnd = false;
             }
         }
     }

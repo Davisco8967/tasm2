@@ -81,6 +81,7 @@ static void renderControls(AppState &state)
     ImGui::BeginDisabled(blockForward);
     if (ImGui::Button(playLabel.c_str(), ImVec2(110.0f, 0.0f)))
     {
+        state.runToEnd = false;
         if (state.isPlaying)
         {
             state.isPlaying = false;
@@ -99,6 +100,7 @@ static void renderControls(AppState &state)
     {
         Executor::step(state.execCtx);
         state.playAccumulator = 0.0f;
+        state.runToEnd = false;
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
@@ -109,6 +111,7 @@ static void renderControls(AppState &state)
         Executor::stepBack(state.execCtx);
         state.isPlaying = false;
         state.playAccumulator = 0.0f;
+        state.runToEnd = false;
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
@@ -119,6 +122,7 @@ static void renderControls(AppState &state)
         Executor::reset(state.execCtx);
         state.isPlaying = false;
         state.playAccumulator = 0.0f;
+        state.runToEnd = false;
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
@@ -128,6 +132,7 @@ static void renderControls(AppState &state)
     {
         Executor::run(state.execCtx, Executor::DEFAULT_MAX_STEPS);
         state.isPlaying = false;
+        state.runToEnd = true;
     }
     ImGui::EndDisabled();
 
@@ -196,6 +201,11 @@ static void renderConsole(AppState &state)
             Executor::provideInput(state.execCtx, std::string(inputFieldBuffer));
             inputFieldBuffer[0] = '\0';
             Executor::step(state.execCtx);
+            if (state.runToEnd)
+            {
+                // Started with "Vai alla Fine": keep going until the end or the next input.
+                Executor::run(state.execCtx, Executor::DEFAULT_MAX_STEPS);
+            }
         }
     }
     wasWaitingForInput = waiting;
