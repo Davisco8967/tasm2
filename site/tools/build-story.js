@@ -1,5 +1,7 @@
-// Generates site/assets/js/story-data.js: the states shown by the landing page
-// while scrolling, produced by the real TASM2 engine (site/app/engine).
+// Generates site/assets/js/story-data.js: everything the landing page shows
+// about a running program, produced by the real TASM2 engine (site/app/engine):
+// the program run by the hero, the one executed while scrolling, its flowchart,
+// real error messages, a few pages of the guide and the list of instructions.
 // Usage: node site/tools/build-story.js
 const path = require('path');
 const fs = require('fs');
@@ -7,6 +9,7 @@ const site = path.join(__dirname, '..');
 globalThis.createTasm2Engine = require(path.join(site, 'app/engine/tasm2-engine.js'));
 require(path.join(site, 'app/js/engine.js'));
 
+// Run by the scroll demo and drawn as a flowchart.
 const PROGRAM = [
   '.MODEL SMALL',
   '.STACK 100h',
@@ -29,6 +32,31 @@ const PROGRAM = [
   'END inizio'
 ].join('\n');
 
+// Run on its own, in a loop, at the top of the page.
+const HERO = [
+  '.MODEL SMALL',
+  '.STACK 100h',
+  '.DATA',
+  "msg DB 'Ciao, 8086!', '$'",
+  '.CODE',
+  'inizio:',
+  '    mov ax, @data',
+  '    mov ds, ax',
+  '    mov si, OFFSET msg',
+  'stampa:',
+  '    mov dl, [si]     ; prossima lettera',
+  "    cmp dl, '$'      ; fine del messaggio?",
+  '    je fine',
+  '    mov ah, 02h      ; stampa DL',
+  '    int 21h',
+  '    inc si           ; lettera successiva',
+  '    jmp stampa',
+  'fine:',
+  '    mov ah, 4Ch',
+  '    int 21h',
+  'END inizio'
+].join('\n');
+
 const ERRORS = [
   '.MODEL SMALL\n.CODE\ninizio:\n    mov ax, bl\nEND inizio',
   '.MODEL SMALL\n.CODE\ninizio:\n    mvo ax, 5\nEND inizio',
@@ -38,38 +66,82 @@ const ERRORS = [
   '.MODEL SMALL\n.CODE\ninizio:\n    add ax\nEND inizio'
 ];
 
-const DOC_WORDS = ['MOV', 'ADD', 'LOOP', 'PUSH', 'INT', 'AX', 'CX', 'DL', '.DATA', 'OFFSET'];
+const DOC_WORDS = ['MOV', 'ADD', 'LOOP', 'PUSH', 'INT', 'CMP', 'JE', 'INC', 'MUL', 'AX', 'CX', 'DL', '.DATA', 'OFFSET'];
 
-Tasm2Engine.load().then((engine) => {
-  const loaded = engine.load(PROGRAM);
+function flags(s) {
+  return { cf: s.flags.cf, zf: s.flags.zf, sf: s.flags.sf, of: s.flags.of, pf: s.flags.pf, af: s.flags.af };
+}
+
+function trace(engine, source, pick) {
+  const loaded = engine.load(source);
   if (!loaded.ok) { throw new Error(JSON.stringify(loaded.errors)); }
   const ops = {};
   loaded.code.forEach((c) => { ops[c.index] = c.op; });
-  const pick = (s) => ({
+  const states = [pick(loaded.state, ops)];
+  let state = loaded.state;
+  while (!state.halted && states.length < 200) {
+    state = engine.step();
+    states.push(pick(state, ops));
+  }
+  return { loaded, states };
+}
+
+Tasm2Engine.load().then((engine) => {
+  const story = trace(engine, PROGRAM, (s, ops) => ({
     line: s.halted ? -1 : s.line,
     prev: s.previousLine,
+    ins: s.halted ? -1 : s.instruction,
     op: ops[s.instruction] || '',
     regs: { ax: s.regs.ax, bx: s.regs.bx, cx: s.regs.cx, dx: s.regs.dx, sp: s.regs.sp, ip: s.regs.ip, ds: s.regs.ds },
-    flags: { cf: s.flags.cf, zf: s.flags.zf, sf: s.flags.sf, of: s.flags.of, pf: s.flags.pf, af: s.flags.af },
+    flags: flags(s),
     stack: s.stack.length >= 2 ? [s.stack[0] | (s.stack[1] << 8)] : [],
     out: s.output,
     halted: s.halted
-  });
-  const states = [pick(loaded.state)];
-  let state = loaded.state;
-  while (!state.halted && states.length < 60) {
-    state = engine.step();
-    states.push(pick(state));
-  }
+  }));
+
+  const hero = trace(engine, HERO, (s) => ({
+    line: s.halted ? -1 : s.line,
+    prev: s.previousLine,
+    regs: { ax: s.regs.ax, bx: s.regs.bx, cx: s.regs.cx, dx: s.regs.dx, si: s.regs.si, sp: s.regs.sp },
+    flags: flags(s),
+    out: s.output,
+    halted: s.halted
+  }));
+  const message = hero.loaded.state.vars[0];
+
+  const flow = engine.flow(PROGRAM, 0);
+  if (!flow.ok) { throw new Error('diagramma non disponibile'); }
+
   const errors = ERRORS.map((src) => {
     const list = engine.check(src).sort((a, b) => a.line - b.line);
-    return { code: src.split('\n')[list[0].line - 1].trim(), line: list[0].line, message: list[0].message };
+    return { source: src, code: src.split('\n')[list[0].line - 1].trim(), line: list[0].line, message: list[0].message };
   });
   const docs = {};
   DOC_WORDS.forEach((w) => { docs[w] = engine.doc(w); });
-  const data = { version: engine.version, program: PROGRAM, states, errors, docs };
+  const examples = engine.examples().map((e) => ({
+    file: e.file,
+    title: e.source.split('\n')[0].replace(/^;\s*/, '').split(':')[0]
+  }));
+
+  const data = {
+    version: engine.version,
+    program: PROGRAM,
+    states: story.states,
+    flow: { width: flow.width, height: flow.height, svg: flow.svg },
+    hero: {
+      program: HERO,
+      memory: { name: message.name, offset: message.offset, bytes: message.bytes },
+      states: hero.states
+    },
+    errors,
+    docs,
+    examples,
+    instructions: engine.opcodes().length,
+    mnemonics: engine.mnemonics()
+  };
   const out = '/* Generated by site/tools/build-story.js with the TASM2 engine. Do not edit. */\nwindow.TASM2_STORY = ' + JSON.stringify(data) + ';\n';
   fs.writeFileSync(path.join(site, 'assets/js/story-data.js'), out);
-  console.log('steps', states.length - 1, 'errors', errors.map((e) => e.message));
-  console.log(states.map((s) => s.op + ' L' + s.line + ' AX=' + s.regs.ax.toString(16) + ' CX=' + s.regs.cx + ' CF=' + s.flags.cf + ' out=' + JSON.stringify(s.out)).join('\n'));
+  console.log('steps', story.states.length - 1, 'hero steps', hero.states.length - 1, 'output', JSON.stringify(hero.states[hero.states.length - 1].out));
+  console.log('errors', errors.map((e) => e.message));
+  console.log('instructions', data.instructions, 'mnemonics', data.mnemonics.length, 'examples', examples.map((e) => e.title).join(' | '));
 });
