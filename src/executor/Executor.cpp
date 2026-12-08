@@ -6,6 +6,7 @@
 #include "parser/Tokens.h"
 #include <cstdio>
 #include <map>
+#include <utility>
 
 namespace
 {
@@ -1370,6 +1371,80 @@ namespace
         }
         executeInterrupt(state, line);
     }
+
+    // Approximate memory used by one saved state.
+    size_t stateBytes(const MachineState &state)
+    {
+        size_t bytes = sizeof(MachineState) + state.stack.size() + state.outputBuffer.size() +
+                       state.inputBuffer.size() + state.notice.size();
+        for (size_t index = 0; index < state.variables.size(); index = index + 1)
+        {
+            bytes = bytes + sizeof(Variable) + state.variables[index].name.size() + state.variables[index].bytes.size();
+        }
+        return bytes;
+    }
+
+    // How many states the history keeps: HISTORY_LIMIT, or fewer when every state
+    // is big (a lot of data or output), so going back never fills the memory.
+    size_t historyLimit(const MachineState &state)
+    {
+        size_t limit = (size_t)Executor::HISTORY_BYTES / stateBytes(state);
+        if (limit > (size_t)Executor::HISTORY_LIMIT)
+        {
+            limit = (size_t)Executor::HISTORY_LIMIT;
+        }
+        if (limit < 100)
+        {
+            limit = 100;
+        }
+        return limit;
+    }
+
+    // The next state starts as a copy of the current one. With a full history the
+    // oldest state is reused: copying into its buffers needs no new memory, and of
+    // its variables (same program, same names) only the bytes that changed are
+    // copied. This makes long runs several times faster.
+    void copyCurrent(ExecutionContext &ctx, MachineState &next)
+    {
+        size_t limit = historyLimit(ctx.history.back());
+        while (ctx.history.size() > limit)
+        {
+            ctx.history.pop_front();
+        }
+        if (ctx.history.size() < limit)
+        {
+            next = ctx.history.back();
+            return;
+        }
+        next = std::move(ctx.history.front());
+        ctx.history.pop_front();
+        MachineState &current = ctx.history.back();
+        std::vector<Variable> recycled;
+        std::vector<Variable> variables;
+        recycled.swap(next.variables);
+        variables.swap(current.variables);
+        next = current;
+        current.variables.swap(variables);
+        next.variables.swap(recycled);
+        if (next.variables.size() != current.variables.size())
+        {
+            next.variables = current.variables;
+            return;
+        }
+        for (size_t index = 0; index < current.variables.size(); index = index + 1)
+        {
+            Variable &target = next.variables[index];
+            const Variable &source = current.variables[index];
+            if (target.offset != source.offset || target.type != source.type || target.name != source.name)
+            {
+                target = source;
+            }
+            else if (target.bytes != source.bytes)
+            {
+                target.bytes = source.bytes;
+            }
+        }
+    }
 }
 
 void Executor::init(ExecutionContext &ctx, const ParseResult &parseResult)
@@ -1403,7 +1478,8 @@ bool Executor::step(ExecutionContext &ctx)
     {
         return false;
     }
-    MachineState state = ctx.history.back();
+    MachineState state;
+    copyCurrent(ctx, state);
     state.waitingForInput = false;
     state.stepCount = state.stepCount + 1;
     state.notice.clear();
@@ -1411,7 +1487,7 @@ bool Executor::step(ExecutionContext &ctx)
     {
         state.halted = true;
         appendMessage(state, "Avviso: il programma è arrivato alla fine del codice senza terminare. Chiudi il programma con MOV AH, 4Ch e INT 21h.");
-        ctx.history.push_back(state);
+        ctx.history.push_back(std::move(state));
         return false;
     }
     const CodeSegment &line = ctx.code[state.currentInstruction];
@@ -1423,12 +1499,9 @@ bool Executor::step(ExecutionContext &ctx)
         return false;
     }
     state.ip = (uint16_t)state.currentInstruction;
-    ctx.history.push_back(state);
-    if ((int)ctx.history.size() > HISTORY_LIMIT)
-    {
-        ctx.history.pop_front();
-    }
-    return state.halted == false;
+    bool running = (state.halted == false);
+    ctx.history.push_back(std::move(state));
+    return running;
 }
 
 bool Executor::stepBack(ExecutionContext &ctx)

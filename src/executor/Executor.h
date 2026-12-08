@@ -19,7 +19,9 @@ struct ExecutionContext
 
 namespace Executor
 {
+    // Steps you can go back: at most HISTORY_LIMIT states, using about HISTORY_BYTES.
     const int HISTORY_LIMIT = 20000;
+    const int HISTORY_BYTES = 48 * 1024 * 1024;
     const int DEFAULT_MAX_STEPS = 100000;
 
     void init(ExecutionContext &ctx, const ParseResult &parseResult);
